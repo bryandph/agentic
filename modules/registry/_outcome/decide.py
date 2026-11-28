@@ -115,13 +115,10 @@ def promote(decision, answer, granted_by, granted_at):
 
 def adapter():
     name = os.environ.get("WORKBENCH_DECIDE_ADAPTER")
-    if name == "cotal":
-        from decide_cotal import CotalAdapter
-        return CotalAdapter()
     if name == "fake" or (name is None and os.environ.get("WORKBENCH_DECIDE_FAKE")):
         from decide_fake import FakeAdapter
         return FakeAdapter()
-    raise ValueError("no adapter enabled; set WORKBENCH_DECIDE_FAKE or explicitly opt in with WORKBENCH_DECIDE_ADAPTER=cotal (UNVERIFIED)")
+    raise ValueError("no adapter enabled; set WORKBENCH_DECIDE_FAKE or WORKBENCH_DECIDE_ADAPTER=fake")
 
 
 def open_decisions(source):

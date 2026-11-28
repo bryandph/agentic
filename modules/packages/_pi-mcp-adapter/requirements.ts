@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-/** This sentence is a renderer contract, exercised with renderCotal in checks. */
+/** Parses the required-MCP sentence from a persona file. */
 export function parseRequiredMcpServers(persona: string): string[] {
   const match = persona.match(/^[\t ]*MCP[\t ]+servers[\t ]+required[\t ]+for[\t ]+this[\t ]+role[\t ]*:[\t ]*([^\r\n]+?)[\t ]*\.[\t ]*$/m);
   if (!match) return [];

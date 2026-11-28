@@ -63,8 +63,9 @@ matching decision id, an offered option, and exact scope equality. It is silent
 on success. Unknown fields, missing fields, invalid promote/note types and all
 binding mismatches refuse. It verifies a value, not its provenance: obtain the
 accepted answer from the authenticated checkpoint journal, not an untrusted file.
-Cotal owns single-use settlement, attribution and amendment history. Check the
-accepted answer the run acted on; amendments do not replace that frozen result.
+The adapter's backing service owns single-use settlement, attribution and
+amendment history. Check the accepted answer the run acted on; amendments do not
+replace that frozen result.
 
 All commands exit 0 on success, otherwise nonzero with one stderr reason line.
 Local refusals send nothing. An answer whose transport fails may already have
@@ -94,33 +95,6 @@ binding under a file lock, marks the row settled, and appends
 `{run, stepKey, value}` to `answers`. Refusals leave the file byte-for-byte
 unchanged. This is a test fixture, **not** a crash-safe production store.
 
-### Cotal — UNVERIFIED, opt-in only
-
-`modules/registry/_outcome/decide_cotal.py` isolates all Cotal-specific logic.
-Its constructor refuses unless `WORKBENCH_DECIDE_ADAPTER=cotal`, even on direct
-import. This explicit value overrides a fake fixture setting. The CLI uses the
-existing `cotal` executable on PATH and its existing mesh configuration; it does
-not bundle Cotal, discover credentials, or add credential flags.
-
-Written against the **Cotal 0.91.0 bundled CLI/workflows docs**:
-
-- `cotal run ps --json`: JSON Lines with `runId`.
-- `cotal run journal <run> --json`: JSON Lines; pending `checkpoint` rows with
-  string `asks` containing an `agentic-decision` block are candidates; `step`
-  supplies the step key. Ordinary checkpoints are ignored. Malformed typed
-  decisions and unknown candidate shapes refuse.
-- `cotal run answer <run> <step> --value <json>`: one call, no amend or retry.
-
-The exact open-checkpoint state/asks projection is **not live-qualified**. A
-Cotal 0.164 upgrade is pending; the coordinator must recheck this single file
-against that release and a controlled trial before enabling it. Empty inventory
-is not independent proof of completeness. Multi-manager selection, inventory
-completeness and expiry behavior must be requalified too; the adapter does not
-invent manager-selection or pagination behavior. All subprocesses have a
-30-second timeout; command failures suppress external stderr and fail closed.
-The service remains responsible for the final atomic open-step check if another
-answer races this client.
-
 ## Offline check
 
 ```sh
@@ -130,5 +104,4 @@ nix build .#checks.aarch64-darwin.decision-queue
 Fixtures exercise the installed CLI: prompt/parse round trip, queue projection,
 exact answers, scope copying, single use, unknown ids/options/runs, settled and
 ambiguous decisions, absent scope flags, adapter errors, receiving verification,
-invalid contract fields, and the Cotal opt-in guard. Cotal command construction
-uses only stubbed responses; tests never call a real Cotal executable or service.
+and invalid contract fields. Tests never call a real service.

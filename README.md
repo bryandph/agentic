@@ -42,8 +42,7 @@ and Cotal ask shorthand.
 
 `workbench-decide` turns decision outcomes into bound checkpoint prompts, lists
 open decisions, and verifies scoped, single-use answers. It ships in the same
-package and shells. The fake adapter is offline; the isolated Cotal adapter is
-**UNVERIFIED** and requires explicit opt-in. See [decision queue](docs/decision-queue.md).
+package and shells. The only adapter is the offline fake. See [decision queue](docs/decision-queue.md).
 Answered decisions with `promote: true` can be exported as reviewed registry
 standing rules with `workbench-decide promote`; see [agent authority and standing
 rules](docs/authority.md#standing-rules).
@@ -859,19 +858,17 @@ model/provider availability and authentication remain the operator's concern.
 
 Use `agentic.modelProfiles.<name>` for reusable native model defaults and set
 `agentic.agents.<name>.profile = "<name>";` to select one. Profiles accept
-`claude.model`, `codex.model`, `codex.reasoningEffort`, `opencode.model`, and
-`cotal.model`; each defaults to null. Non-null fields populate the existing
+`claude.model`, `codex.model`, `codex.reasoningEffort`, and `opencode.model`;
+each defaults to null. Non-null fields populate the existing
 agent settings at `mkDefault` priority, so explicit per-agent pins win. Unknown
 profile names fail evaluation with the agent name and defined profiles.
-Agents without a profile are unchanged. This does not configure Cotal's runtime
-`modelPolicy`.
+Agents without a profile are unchanged.
 
 ```nix
 agentic.modelProfiles.quick = {
   claude.model = "haiku";
   codex = { model = "fixture-small"; reasoningEffort = "low"; };
   opencode.model = "provider/small";
-  cotal.model = "provider/small";
 };
 agentic.agents.reviewer.profile = "quick";
 agentic.agents.builder = {
@@ -891,27 +888,9 @@ capabilities are not a universal security boundary. Codex's launch-time reader
 rejects individual role symlinks, so its directory contains regular TOML files.
 
 `platforms` selects where an agent is rendered (default: the four harnesses).
-An agent that lists `cotal` and sets `cotal.role` becomes a Cotal persona
-(`.cotal/agents/<name>.md`): mesh identity and channel ACLs
-(`cotal.{role,agent,model,tags,subscribe,allowSubscribe,allowPublish}`) in the
-frontmatter. Tags combine `cotal.tags` with enabled `edit`, `exec` and `web`
-capabilities, without duplicates. The persona body starts with bare fragment
-text, then plain scope, required MCP server and capability sentences, without
-a description line or headings. MCP references are validated even for Cotal-only
-agents: undefined servers fail rendering and external servers warn.
-`scope.delegateTo` must name registered agents on every platform.
-Optional `cotal.escalateTo` names a registered Cotal agent with a role; the body
-directs decisions and escalations to that role through roster lookup, since
-presence names change on restart. `packages.<system>.cotal-personas` is the link
-farm; the environment places it at its space root, since a persona catalog
-belongs to a mesh, not a project. Neither MCP requirements nor escalation targets
-are frontmatter keys. Cotal control-plane capabilities (`spawn`, `run`) are
-rendered only from the explicit `cotal.capabilities` list (default `[]`, no
-duplicates). A non-empty list becomes a `capabilities` frontmatter key after the
-ACLs; an empty list emits no key. `spawn` grants spawning, stopping own children
-and persona definition; `run` adds workflow-run commands to the spawn set. Tags
-are still not grants, and starting agents remains the environment's launcher
-concern.
+MCP references are validated on every platform: undefined servers fail
+rendering and external servers warn. `scope.delegateTo` must name registered
+agents on every platform.
 
 ### CI cache profile contract
 

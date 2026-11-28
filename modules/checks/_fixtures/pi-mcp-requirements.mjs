@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFileSync, writeFileSync} from 'node:fs';
+import {writeFileSync} from 'node:fs';
 import {parseRequiredMcpServers, readRequiredMcpServers, missingMcpServers, createRequiredMcpWarning} from '@adapter@/requirements.ts';
 
 const sentence = 'MCP servers required for this role: `one`, `two`.';
@@ -8,9 +8,6 @@ assert.deepEqual(parseRequiredMcpServers('no requirements here'), []);
 assert.deepEqual(parseRequiredMcpServers('\t MCP  servers required\tfor this role :  `one` ,\t`two` .  \r\n'), ['one', 'two']);
 assert.deepEqual(parseRequiredMcpServers('MCP servers required for this role: not a list.'), []);
 assert.deepEqual(parseRequiredMcpServers(sentence.replace('`two`', '`one`')), ['one']);
-// Actual registry renderer, not a second handwritten copy of its wording.
-assert.deepEqual(parseRequiredMcpServers(readFileSync('@persona@', 'utf8')), ['one', 'two']);
-assert.deepEqual(readRequiredMcpServers('@persona@'), ['one', 'two']);
 assert.deepEqual(readRequiredMcpServers('/nonexistent/persona.md'), []);
 writeFileSync('persona.md', sentence);
 process.env.COTAL_AGENT_FILE = `${process.cwd()}/persona.md`;
@@ -61,4 +58,4 @@ assert.equal(notices.length, 4);
 assert.doesNotThrow(() => createRequiredMcpWarning(['absent'])({hasUI: true, ui: {notify() {throw Error('UI failed');}}}, unavailable, log));
 assert.doesNotThrow(() => createRequiredMcpWarning(['absent'])(headless, unavailable, () => {throw Error('log failed');}));
 assert.doesNotThrow(() => createRequiredMcpWarning(['absent'])(ctx, null, log));
-console.log('MCP requirements: parser/renderCotal, lazy availability, missing/disabled/failed/auth reasons, warning once/UI/headless/silence/failure isolation passed');
+console.log('MCP requirements: parser, lazy availability, missing/disabled/failed/auth reasons, warning once/UI/headless/silence/failure isolation passed');

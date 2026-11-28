@@ -11,7 +11,6 @@ import unittest
 from unittest.mock import patch
 
 import decide
-from decide_cotal import CotalAdapter
 
 CLI = sys.argv.pop(1) if len(sys.argv) > 1 else None
 DECISION = {"schema": "agentic.decision/1", "decisionId": "transport",
@@ -204,31 +203,6 @@ class Decisions(unittest.TestCase):
         self.fixture["decisions"][0]["prompt"] = decide.prompt({**DECISION, "assignment": invalid["assignment"]})
         self.fake.write_text(json.dumps(self.fixture))
         self.refused(self.answer(), self.fake.read_bytes())
-
-    def test_cotal_opt_in_and_stubbed_json_lines(self):
-        # No Cotal binary, credentials or service calls. Constructor guard cannot
-        # be bypassed by importing the isolated adapter directly.
-        with patch.dict(os.environ, {}, clear=True), patch("decide_cotal.subprocess.run") as run:
-            with self.assertRaises(ValueError):
-                CotalAdapter()
-            run.assert_not_called()
-        env = {k: v for k, v in self.env.items() if k != "WORKBENCH_DECIDE_FAKE"}
-        result = self.cli("queue", env=env)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("UNVERIFIED", result.stderr)
-        responses = [json.dumps({"runId": "run-1"}) + "\n", json.dumps({
-            "step": "/checkpoint:choose#0", "effect": "checkpoint", "state": "pending",
-            "asks": self.prompt.read_text()}) + "\n", ""]
-        with patch.dict(os.environ, {"WORKBENCH_DECIDE_ADAPTER": "cotal"}), \
-                patch.object(CotalAdapter, "call", side_effect=responses) as call:
-            adapter = CotalAdapter()
-            rows = decide.open_decisions(adapter)
-            self.assertEqual(rows[0]["decision"], DECISION)
-            adapter.answer("run-1", rows[0]["stepKey"], ANSWER)
-            self.assertEqual(call.call_args_list[0].args, ("ps", "--json"))
-            self.assertEqual(call.call_args_list[1].args, ("journal", "run-1", "--json"))
-            self.assertEqual(call.call_args_list[2].args,
-                             ("answer", "run-1", "/checkpoint:choose#0", "--value", json.dumps(ANSWER)))
 
 
 if __name__ == "__main__":

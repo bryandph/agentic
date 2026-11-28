@@ -29,9 +29,7 @@ The closed vocabulary is:
 
 Every renderer carries plain authority sentences in the body. Autonomous
 classes follow “You may do these without asking”. Decision classes go to the
-peer with the Cotal role of `cotal.escalateTo`, found through roster lookup;
-when no target is set, they go to the operator. Existing escalation target
-validation applies to every renderer. Empty lists render nothing, leaving
+operator. Empty lists render nothing, leaving
 existing outputs unchanged.
 
 ## Standing rules
@@ -88,6 +86,6 @@ the proposed prose is an exact, plain grant rather than a broader interpretation
 of the answer. An answer's promotion flag proposes persistence; it does not
 itself install standing authority.
 
-These are instructions, not tool permissions, Cotal control-plane grants or
+These are instructions, not tool permissions, control-plane grants or
 runtime enforcement. They do not replace capability limits, service ACLs or
 existing approval gates. Unlisted classes receive no authority from this field.

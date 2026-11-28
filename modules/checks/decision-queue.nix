@@ -1,4 +1,4 @@
-# Offline fixtures only; the UNVERIFIED Cotal adapter never contacts a service.
+# Offline fixtures only; the fake adapter never contacts a service.
 {
   perSystem = {pkgs, ...}: let
     package = import ../registry/_outcome/package.nix {inherit pkgs;};

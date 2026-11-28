@@ -12,10 +12,6 @@
 # Renderers (replaces nixspace modules/mcp/agent-module.nix):
 #   * Claude Code subagent markdown — `tools:` frontmatter derived from
 #     capabilities + mcp + claude.extraTools.
-#   * Cotal persona markdown (`.cotal/agents/<name>.md`) — mesh identity
-#     in the frontmatter (role, channel ACLs, connector pin, capability
-#     tags). The body starts with bare fragments, then plain scope, MCP,
-#     capability and escalation sentences. Opt-in through `platforms`.
 #   * OpenCode subagent markdown — V1-SUBSET DECISION (recorded per
 #     design D5): we emit the stable V1 frontmatter (`permission:` key,
 #     files under `.opencode/agents/`) because the fleet's pinned
@@ -94,7 +90,6 @@
         };
       };
       opencode.model = model;
-      cotal.model = model;
     };
   };
 
@@ -107,7 +102,7 @@
       let
         profile = cfg.modelProfiles.${config.profile} or (throw "agentic.agents.${name}: unknown model profile '${config.profile}'; defined profiles: ${lib.concatStringsSep ", " (lib.attrNames cfg.modelProfiles)}");
       in
-        lib.genAttrs ["claude" "codex" "opencode" "cotal"] (platform:
+        lib.genAttrs ["claude" "codex" "opencode"] (platform:
           lib.genAttrs (["model"] ++ lib.optional (platform == "codex") "reasoningEffort") (field:
             lib.mkIf (profile.${platform}.${field} != null) (lib.mkDefault profile.${platform}.${field})))
     );
@@ -183,7 +178,7 @@
         decision = lib.mkOption {
           type = authorityListType;
           default = [];
-          description = "Action classes requiring a decision from cotal.escalateTo, or the operator when unset; disjoint from autonomous, with no duplicates.";
+          description = "Action classes requiring a decision from the operator; disjoint from autonomous, with no duplicates.";
         };
       };
 
@@ -261,57 +256,9 @@
       };
 
       platforms = lib.mkOption {
-        type = lib.types.listOf (lib.types.enum ["claude" "codex" "opencode" "pi" "cotal"]);
+        type = lib.types.listOf (lib.types.enum ["claude" "codex" "opencode" "pi"]);
         default = ["claude" "codex" "opencode" "pi"];
-        description = "Platforms this agent is rendered for. `cotal` is opt-in and needs `cotal.role`.";
-      };
-
-      cotal = {
-        role = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          description = "Cotal role: the presence label and anycast address (one `[A-Za-z0-9_-]` token). Required when `platforms` lists `cotal`.";
-        };
-        agent = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          description = "Cotal connector pin (`pi`, `claude`, ...); null lets the launcher choose.";
-        };
-        model = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          description = "Model override handed to the connector; null preserves harness model selection.";
-        };
-        capabilities = lib.mkOption {
-          type = lib.types.listOf (lib.types.enum ["spawn" "run"]);
-          default = [];
-          description = "Declared Cotal control-plane capabilities, without duplicates. `spawn` mints the control subject for spawning, stopping own children, and persona definition; `run` mints workflow-run commands together with the spawn set. Empty renders no capabilities key.";
-        };
-        tags = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [];
-          description = "Presence-card tags, combined with enabled edit/exec/web capabilities and deduplicated; not Cotal control-plane grants.";
-        };
-        escalateTo = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          description = "Agentic agent key for decisions and escalations. The target must list cotal and set cotal.role; the body directs roster lookup by that role, since presence names change on restart.";
-        };
-        subscribe = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [];
-          description = "Channels joined at boot. Empty joins none.";
-        };
-        allowSubscribe = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [];
-          description = "Read ACL (wildcards such as `team.>` allowed). Empty means the same as `subscribe`.";
-        };
-        allowPublish = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [];
-          description = "Post ACL. Empty denies posting everywhere.";
-        };
+        description = "Platforms this agent is rendered for.";
       };
     };
   });
@@ -332,21 +279,10 @@
     ["autonomous" "decision"];
     assert lib.assertMsg (duplicates (map (entry: entry.id) agent.authority.standing) == [])
     "agentic.agents.${name}: authority.standing has duplicate ids: ${lib.concatStringsSep ", " (duplicates (map (entry: entry.id) agent.authority.standing))}";
-    assert lib.assertMsg (duplicates agent.cotal.capabilities == [])
-    "agentic.agents.${name}: cotal.capabilities has duplicates: ${lib.concatStringsSep ", " (duplicates agent.cotal.capabilities)}";
     assert lib.all (target:
       lib.assertMsg (builtins.hasAttr target cfg.agents)
       "agentic.agents.${name}: scope.delegateTo names unknown agent '${target}'")
-    agent.scope.delegateTo;
-    assert lib.assertMsg (agent.cotal.escalateTo == null || builtins.hasAttr agent.cotal.escalateTo cfg.agents)
-    "agentic.agents.${name}: cotal.escalateTo names unknown agent '${toString agent.cotal.escalateTo}'";
-    assert lib.assertMsg (agent.cotal.escalateTo
-      == null
-      || (let
-        target = cfg.agents.${agent.cotal.escalateTo};
-      in
-        lib.elem "cotal" target.platforms && target.cotal.role != null))
-    "agentic.agents.${name}: cotal.escalateTo target '${toString agent.cotal.escalateTo}' must list cotal and set cotal.role"; agent;
+    agent.scope.delegateTo; agent;
 
   scopeSentences = agent:
     lib.optionalString (agent.scope.paths != []) "Operate only within: ${lib.concatStringsSep ", " (map (p: "`${p}`") agent.scope.paths)}.\n"
@@ -355,13 +291,9 @@
 
   authoritySentences = agent: let
     describe = actions: lib.concatStringsSep "; " (map (action: authorityActions.${action}) actions);
-    target =
-      if agent.cotal.escalateTo == null
-      then "the operator"
-      else "the peer with Cotal role `${cfg.agents.${agent.cotal.escalateTo}.cotal.role}` (find that peer on the roster by role)";
   in
     lib.optionalString (agent.authority.autonomous != []) "You may do these without asking: ${describe agent.authority.autonomous}.\n"
-    + lib.optionalString (agent.authority.decision != []) "These go to ${target} as decisions: ${describe agent.authority.decision}.\n"
+    + lib.optionalString (agent.authority.decision != []) "These go to the operator as decisions: ${describe agent.authority.decision}.\n"
     + lib.optionalString (agent.authority.standing != []) "Standing rules (apply without asking, only exactly as written): ${lib.concatStringsSep "; " (map (entry: "${entry.rule} (${entry.id})") agent.authority.standing)}\n";
 
   capabilitySentences = agent: ''
@@ -492,47 +424,6 @@
     Task: $ARGUMENTS
   '';
 
-  # Cotal reads the frontmatter as YAML; JSON scalars and lists are valid
-  # YAML, so every operator-supplied string goes through toJSON. `name`
-  # is also the file name the launcher resolves, so they must agree. The
-  # body is appended to the agent's system prompt: fragments first,
-  # then plain instructions, with no description line or section headers.
-  cotalBody = name: agent: let
-    validatedMcp = cfg.mcp.lib.validateAgentRefs name agent.mcp;
-  in
-    builtins.seq (validateAgent name agent) (lib.concatStringsSep "\n" (map (fname: (cfg.knowledgeLib.fragment fname).text) agent.fragments)
-      + "\n"
-      + scopeSentences agent
-      + lib.optionalString (validatedMcp != []) "MCP servers required for this role: ${lib.concatStringsSep ", " (map (s: "`${s}`") validatedMcp)}.\n"
-      + capabilitySentences agent
-      + authoritySentences agent
-      + lib.optionalString (agent.cotal.escalateTo != null) "Send decisions and escalations to the peer with Cotal role `${cfg.agents.${agent.cotal.escalateTo}.cotal.role}`; find that peer on the roster by role because presence names change on restart.\n");
-  renderCotal = name: agent: let
-    c = agent.cotal;
-  in
-    assert lib.assertMsg (c.role != null) "agentic.agents.${name}: platforms lists cotal but cotal.role is unset";
-    assert lib.assertMsg (builtins.match "[A-Za-z0-9_-]+" name != null) "agentic.agents.${name}: a Cotal persona name must be one [A-Za-z0-9_-] token"; ''
-      ---
-      name: ${name}
-      role: ${builtins.toJSON c.role}
-      description: ${builtins.toJSON agent.description}
-      tags: ${builtins.toJSON (lib.unique (c.tags ++ builtins.filter (cap: agent.capabilities.${cap}) ["edit" "exec" "web"]))}
-      ${lib.optionalString (c.agent != null) "agent: ${builtins.toJSON c.agent}\n"}${lib.optionalString (c.model != null) "model: ${builtins.toJSON c.model}\n"}subscribe: ${builtins.toJSON c.subscribe}
-      allowSubscribe: ${builtins.toJSON c.allowSubscribe}
-      allowPublish: ${builtins.toJSON c.allowPublish}
-      ${lib.optionalString (c.capabilities != []) "capabilities: ${builtins.toJSON c.capabilities}\n"}---
-
-      ${cotalBody name agent}'';
-
-  cotalAgentsDir = pkgs:
-    pkgs.linkFarm "cotal-personas" (
-      lib.mapAttrsToList (name: agent: {
-        name = "${name}.md";
-        path = pkgs.writeText "${name}.md" (renderCotal name agent);
-      })
-      (forPlatform "cotal")
-    );
-
   piPackage = pkgs:
     pkgs.linkFarm "pi-agent-roles" (
       [
@@ -622,15 +513,13 @@ in {
         `codexAgentsDir pkgs` (standalone .codex/agents/*.toml roles).
         `placeScript pkgs` safely places project agent directories. Pi: `renderPi`,
         `piPackage pkgs` (local package of /role-<name> prompt templates).
-        Cotal: `renderCotal`, `cotalAgentsDir pkgs` (link farm of
-        `.cotal/agents/<name>.md` personas for agents whose `platforms`
-        list `cotal`). `compileBody` is the shared body before platform framing.
+        `compileBody` is the shared body before platform framing.
       '';
     };
   };
 
   config.agentic.agentsLib = {
-    inherit compileBody renderClaude renderCodex renderOpencode renderPi renderCotal piPackage cotalAgentsDir claudeTools opencodePermission placeScript codexAgentsDir;
+    inherit compileBody renderClaude renderCodex renderOpencode renderPi piPackage claudeTools opencodePermission placeScript codexAgentsDir;
     claudeAgentsDir = agentsDir "claude" renderClaude "md" "claude-agents";
     opencodeAgentsDir = agentsDir "opencode" renderOpencode "md" "opencode-agents";
   };

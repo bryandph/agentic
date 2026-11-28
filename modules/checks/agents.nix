@@ -60,38 +60,11 @@
           mcp = ["serena"];
         };
 
-        # Mesh-only persona: rendered for Cotal, absent from every subagent farm.
+        # Pi-only persona: absent from every subagent farm.
         relay = {
-          description = ''Fixture "mesh" persona.'';
+          description = "Fixture Pi-only persona.";
           fragments = ["fixture-review"];
-          platforms = ["cotal"];
-          mcp = ["serena"];
-          scope = {
-            paths = ["modules/"];
-            forbidden = ["secrets/"];
-            delegateTo = ["reviewer"];
-          };
-          capabilities = {
-            edit = true;
-            exec = true;
-          };
-          cotal = {
-            role = "relay";
-            tags = ["mesh" "edit"];
-            escalateTo = "decision-seat";
-            agent = "pi";
-            subscribe = ["general"];
-            allowSubscribe = ["general" "team.>"];
-            allowPublish = ["general"];
-          };
-        };
-        decision-seat = {
-          description = "Fixture escalation target.";
-          platforms = ["cotal"];
-          cotal = {
-            role = "coordinator";
-            capabilities = ["run"];
-          };
+          platforms = ["pi"];
         };
       };
 
@@ -112,7 +85,6 @@
         reviewerClaude = config.agentic.agentsLib.renderClaude "reviewer" config.agentic.agents.reviewer;
         reviewerCodex = builtins.fromTOML (config.agentic.agentsLib.renderCodex "reviewer" config.agentic.agents.reviewer);
         reviewerOpencode = config.agentic.agentsLib.renderOpencode "reviewer" config.agentic.agents.reviewer;
-        relayCotal = config.agentic.agentsLib.renderCotal "relay" config.agentic.agents.relay;
         renderedFiles = config.agentic.instructions.lib.renderedFiles;
         placeAgents = config.agentic.agentsLib.placeScript pkgs;
       };
@@ -151,64 +123,23 @@
       flake.agenticProbe.body = config.agentic.agentsLib.renderClaude "broken" config.agentic.agents.broken;
     }) "body";
 
-    cotalRoleMissingFails = failing ({config, ...}: {
-      agentic.agents.broken = {
-        description = "lists cotal without a role";
-        platforms = ["cotal"];
-      };
-      flake.agenticProbe.body = config.agentic.agentsLib.renderCotal "broken" config.agentic.agents.broken;
-    }) "body";
-
-    cotalUnknownMcpFails = failing ({config, ...}: {
-      agentic.agents.broken = {
-        description = "cotal-only undefined MCP reference";
-        platforms = ["cotal"];
-        cotal.role = "relay";
-        mcp = ["undefined-server"];
-      };
-      flake.agenticProbe.body = config.agentic.agentsLib.renderCotal "broken" config.agentic.agents.broken;
-    }) "body";
-
-    invalidCotalCapabilitiesFails = capabilities:
+    unknownMcpFails = lib.all (renderer:
       failing ({config, ...}: {
         agentic.agents.broken = {
-          description = "invalid declared Cotal capabilities";
-          platforms = ["cotal"];
-          cotal = {
-            role = "relay";
-            inherit capabilities;
-          };
+          description = "undefined MCP reference";
+          mcp = ["undefined-server"];
         };
-        flake.agenticProbe.body = config.agentic.agentsLib.renderCotal "broken" config.agentic.agents.broken;
-      }) "body";
+        flake.agenticProbe.body = config.agentic.agentsLib.${renderer} "broken" config.agentic.agents.broken;
+      }) "body") ["renderClaude" "renderCodex" "renderOpencode" "renderPi"];
 
     unknownDelegateFails = lib.all (renderer:
       failing ({config, ...}: {
         agentic.agents.broken = {
           description = "unknown delegation target";
           scope.delegateTo = ["undefined-agent"];
-          cotal.role = "relay";
         };
         flake.agenticProbe.body = config.agentic.agentsLib.${renderer} "broken" config.agentic.agents.broken;
-      }) "body") ["renderClaude" "renderCodex" "renderOpencode" "renderPi" "renderCotal"];
-
-    invalidEscalationFails = target:
-      failing ({config, ...}: {
-        agentic.agents = {
-          broken = {
-            description = "invalid escalation target";
-            platforms = ["cotal"];
-            cotal.role = "relay";
-            cotal.escalateTo = target;
-          };
-          non-cotal.description = "not on the mesh";
-          no-role = {
-            description = "mesh target without a role";
-            platforms = ["cotal"];
-          };
-        };
-        flake.agenticProbe.body = config.agentic.agentsLib.renderCotal "broken" config.agentic.agents.broken;
-      }) "body";
+      }) "body") ["renderClaude" "renderCodex" "renderOpencode" "renderPi"];
 
     profileFixture = inputs.flake-parts.lib.mkFlake {inherit inputs;} {
       systems = [system];
@@ -222,29 +153,23 @@
               reasoningEffort = "low";
             };
             opencode.model = "fixture/profile";
-            cotal.model = "fixture/profile-mesh";
           };
           agentic.agents = {
             profiled = {
               description = "Profile defaults.";
               profile = "quick";
-              platforms = ["claude" "codex" "opencode" "cotal"];
-              cotal.role = "worker";
+              platforms = ["claude" "codex" "opencode"];
             };
             pinned = {
               description = "Explicit native pins.";
               profile = "quick";
-              platforms = ["claude" "codex" "opencode" "cotal"];
+              platforms = ["claude" "codex" "opencode"];
               claude.model = "sonnet";
               codex = {
                 model = "explicit";
                 reasoningEffort = "high";
               };
               opencode.model = "fixture/explicit";
-              cotal = {
-                role = "worker";
-                model = "fixture/explicit-mesh";
-              };
             };
           };
           flake.profileProbe = config.agentic;
@@ -259,7 +184,6 @@
       claude = render.renderClaude name agent;
       codex = builtins.fromTOML (render.renderCodex name agent);
       opencode = render.renderOpencode name agent;
-      cotal = render.renderCotal name agent;
     };
     profiled = profileRenders "profiled";
     pinned = profileRenders "pinned";
@@ -273,46 +197,22 @@
     }) "body";
 
     p = fixture.agenticProbe;
-    relayBody = lib.last (lib.splitString "---" p.relayCotal);
 
     scopeLine = "Never read, modify, or act on: `secrets/`.";
   in {
     checks.agents-registry =
-      # Cotal persona: fragments first, then plain structured instructions.
-      assert lib.hasPrefix "\n\nFixture review card" relayBody;
-      assert !(lib.hasInfix "##" relayBody);
-      assert !(lib.hasInfix ''Fixture "mesh" persona.'' relayBody);
-      assert lib.hasInfix "Operate only within: `modules/`." relayBody;
-      assert lib.hasInfix scopeLine relayBody;
-      assert lib.hasInfix "If a task crosses out of this scope, hand off to: reviewer." relayBody;
-      assert lib.hasInfix "MCP servers required for this role: `serena`." relayBody;
-      assert lib.hasInfix "File edits: permitted." relayBody;
-      assert lib.hasInfix "Shell commands: permitted." relayBody;
-      assert lib.hasInfix "Web access: not permitted." relayBody;
-      assert lib.hasInfix "Send decisions and escalations to the peer with Cotal role `coordinator`; find that peer on the roster by role because presence names change on restart." relayBody;
       # Profiles populate native renderer fields; explicit pins win.
       assert lib.hasInfix ''model: "haiku"'' profiled.claude;
       assert profiled.codex.model == "profile-small";
       assert profiled.codex.model_reasoning_effort == "low";
       assert lib.hasInfix ''model: "fixture/profile"'' profiled.opencode;
-      assert lib.hasInfix ''model: "fixture/profile-mesh"'' profiled.cotal;
       assert lib.hasInfix ''model: "sonnet"'' pinned.claude;
       assert pinned.codex.model == "explicit";
       assert pinned.codex.model_reasoning_effort == "high";
       assert lib.hasInfix ''model: "fixture/explicit"'' pinned.opencode;
-      assert lib.hasInfix ''model: "fixture/explicit-mesh"'' pinned.cotal;
       assert unknownProfileFails;
-      assert lib.hasInfix "role: \"relay\"" p.relayCotal;
-      assert lib.hasInfix "agent: \"pi\"" p.relayCotal;
-      assert !(lib.hasInfix "model:" p.relayCotal);
-      assert cotalRoleMissingFails;
-      assert cotalUnknownMcpFails;
-      assert invalidCotalCapabilitiesFails ["unknown"];
-      assert invalidCotalCapabilitiesFails ["run" "run"];
+      assert unknownMcpFails;
       assert unknownDelegateFails;
-      assert invalidEscalationFails "undefined-agent";
-      assert invalidEscalationFails "non-cotal";
-      assert invalidEscalationFails "no-role";
       # Capability-derived Claude grants + overrides win/augment.
       assert lib.hasInfix "Edit" p.builderClaude;
       assert lib.hasInfix "Bash" p.builderClaude;
@@ -391,12 +291,7 @@
           test -f "$roles/package.json"
           grep -qF 'Fixture conventions card' "$roles/prompts/role-builder.md"
           grep -qF 'Shell commands: not permitted' "$roles/prompts/role-reviewer.md"
-          test ! -e "$roles/prompts/role-relay.md"
-
-          # Cotal personas: only opted-in agents, parsed as YAML like Cotal does.
-          export personas=${fixture.packages.${system}.cotal-personas}
-          test -f "$personas/relay.md"
-          test ! -e "$personas/builder.md"
+          test -f "$roles/prompts/role-relay.md"
 
           # Real parsers catch quoting/newline errors in generated files.
           mkdir placement
@@ -424,18 +319,6 @@
           assert set(p.stem for p in pathlib.Path('.codex/agents').glob('*.toml')) == {'builder', 'reviewer'}
           assert not pathlib.Path('.claude/agents/relay.md').exists()
           assert not pathlib.Path('.opencode/agents/relay.md').exists()
-          relay = frontmatter(os.environ['personas'] + '/relay.md')
-          assert relay['name'] == 'relay' and relay['role'] == 'relay' and relay['agent'] == 'pi'
-          assert relay['subscribe'] == ['general'] and relay['allowSubscribe'] == ['general', 'team.>']
-          assert relay['allowPublish'] == ['general']
-          assert relay['tags'] == ['mesh', 'edit', 'exec']
-          assert 'capabilities' not in relay
-          decision_seat_path = pathlib.Path(os.environ['personas'] + '/decision-seat.md')
-          assert frontmatter(decision_seat_path)['capabilities'] == ['run']
-          assert 'allowPublish: []\ncapabilities: ["run"]\n---' in decision_seat_path.read_text()
-          assert 'mcp' not in relay
-          assert 'escalateTo' not in relay
-          assert 'Fixture review card' in pathlib.Path(os.environ['personas'] + '/relay.md').read_text()
           # Match Codex's launch-time loader, not just its discovery parser.
           # Directory symlinks are supported; final-component symlinks are not.
           for path in pathlib.Path('.codex/agents').glob('*.toml'):
