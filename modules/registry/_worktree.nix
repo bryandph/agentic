@@ -533,6 +533,13 @@
       workerStartScript = workerStartScript pkgs;
     };
 
+  workbenchScript = pkgs:
+    (import ./_workbench/package.nix pkgs).override {
+      setupScript = setupScript pkgs;
+      workerStartScript = workerStartScript pkgs;
+      removeScript = removeScript pkgs;
+    };
+
   teardownScript = pkgs:
     pkgs.writeShellApplication {
       name = "workbench-worktree-teardown";
@@ -706,7 +713,7 @@ in {
   options.agentic.worktreeLib = lib.mkOption {
     type = lib.types.raw;
     readOnly = true;
-    description = "Creator-neutral setupScript pkgs, hooksScript pkgs (isolated Git hooks), teardownScript pkgs, workerStartScript pkgs, workerRecoverScript pkgs, and removeScript pkgs.";
+    description = "Creator-neutral setupScript pkgs, hooksScript pkgs (isolated Git hooks), teardownScript pkgs, workerStartScript pkgs, workerRecoverScript pkgs, removeScript pkgs, and workbenchScript pkgs (the flat delegation CLI).";
   };
-  config.agentic.worktreeLib = {inherit setupScript hooksScript teardownScript workerStartScript workerRecoverScript removeScript servicesScript;};
+  config.agentic.worktreeLib = {inherit setupScript hooksScript teardownScript workerStartScript workerRecoverScript removeScript servicesScript workbenchScript;};
 }
