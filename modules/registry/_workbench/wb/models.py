@@ -86,6 +86,8 @@ class RunState(Strict):
     workspace_id: Optional[str] = None
     pane_id: Optional[str] = None
     worktree: Optional[str] = None
+    # Local, uncommitted ignore lines dispatch added (e.g. /.serena/).
+    local_excludes: list[str] = Field(default_factory=list)
     setup: Optional[Step] = None
     worker: Optional[Step] = None
     outcome_kind: Optional[str] = None

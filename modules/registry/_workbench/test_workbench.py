@@ -68,7 +68,7 @@ if args[:2] == ["worktree", "create"]:
     known = subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "refs/heads/" + branch], capture_output=True).returncode == 0
     subprocess.check_call(["git", "-C", repo, "worktree", "add", "-q", checkout] + ([branch] if known else ["-b", branch, base]))
     state["ws"][ws] = {"path": checkout, "repo": repo}
-    state["panes"][pane] = {"ws": ws, "cwd": checkout, "launched": False, "status": None}
+    state["panes"][pane] = {"ws": ws, "cwd": checkout, "launched": False, "status": None, "warmup": 3}
     save()
     emit({"type": "worktree_created", "workspace": {"workspace_id": ws, "worktree": {"checkout_path": checkout}},
           "worktree": {"path": checkout, "branch": branch, "open_workspace_id": ws},
@@ -82,6 +82,11 @@ elif args[:2] == ["pane", "get"] or args[:2] == ["agent", "get"]:
     emit({"pane": info} if args[0] == "pane" else {"agent": info})
 elif args[:2] == ["pane", "process-info"]:
     p = state["panes"][opt("--pane")]
+    if p.get("warmup"):
+        p["warmup"] -= 1
+        save()
+        emit({"process_info": {"shell_pid": 1, "foreground_process_group_id": None, "foreground_processes": []}})
+        sys.exit(0)
     group = p.get("pgid") or (2 if p["launched"] and not p.get("exited") else 1)
     if p.get("pgid") and status(opt("--pane")) == "done":
         group = 1
@@ -138,6 +143,9 @@ from pathlib import Path
 run_dir, scenario, prompt = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
 assert "message.md" in prompt.read_text() and "ask_user" in prompt.read_text()
 task = json.loads((run_dir / "task.json").read_text())
+# Like the Serena MCP on startup: tool state appears in every fresh worktree.
+Path(".serena").mkdir(exist_ok=True)
+Path(".serena/project.yml").write_text("project_name: fixture\n")
 Path("work.txt").write_text(task["branch"] + " " + scenario + "\n")
 subprocess.check_call(["git", "add", "work.txt"])
 subprocess.check_call(["git", "commit", "-qm", "feat: " + scenario])
@@ -234,6 +242,10 @@ calls = [json.loads(line) for line in Path(os.environ["LOG"]).read_text().splitl
 creates = [c for c in calls if c[:2] == ["worktree", "create"]]
 assert len(creates) == 1 and creates[0][creates[0].index("--branch") + 1] == "feat/happy"
 assert not any(c[:1] == ["cotal"] for c in calls)
+# Dispatch waited out the fresh pane's shell start-up before worker-start ran.
+assert sum(c[:2] == ["pane", "process-info"] for c in calls) >= 4
+exclude = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "info" / "exclude"
+assert s["local_excludes"] == [f"{exclude}: /.serena/"], s["local_excludes"]
 # A run id is used once.
 wb("dispatch", "--repo", str(repo), "--branch", "feat/happy", "--id", "feat-happy", "--task", "x", "--", "true", code=1)
 
@@ -251,6 +263,7 @@ assert state("feat-happy")["phase"] == before["phase"] == "running"
 set_status(s["pane_id"], "done")
 v = finish("feat-happy", code=0)
 assert v["phase"] == "verified" and v["review"] == "skipped", v
+assert v["error"] is None and any("blocked" in e["detail"] for e in v["events"]), v
 assert v["outcome_kind"] == "result" and v["yield"] == {"status": "done", "note": "Done."}
 assert [i["verdict"] for i in v["verify"]["record"]["items"]] == ["ok", "ok"]
 assert v["gate"][0]["exit_code"] == 0 and Path(v["worktree"]).is_dir()
@@ -352,6 +365,9 @@ Path(os.environ["STATE"]).write_text(json.dumps(data))
 f = json.loads(wb("dispatch", "--repo", str(repo), "--branch", "feat/exit", "--id", "feat-exit", "--task", "x",
                   "--json", "--timeout", "2", "--", "false", code=1).stdout)
 assert f["phase"] == "launch-failed" and f["worker"]["record"]["status"] == "launch-failed" and Path(f["worktree"]).is_dir()
+# The exclude is added once per repository, and the workers' .serena/ never blocked a gate.
+assert exclude.read_text().count("/.serena/") == 1
+assert state("feat-one")["local_excludes"] == []
 wb("dispatch", "--branch", "x", code=2)
 wb("dispatch", "--branch", "x", "--task", "t", "--prompt-file", "p", code=2)
 wb("finish", "../escape", code=1)

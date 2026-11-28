@@ -55,6 +55,44 @@ def pick(data: Any, *path: str) -> Optional[str]:
     return data if isinstance(data, str) and data else None
 
 
+# Tool state created on startup in every fresh worktree (the Serena MCP creates
+# .serena/ when absent). Excluded locally so the clean-tree gate and removal
+# barrier stay strict for everything else.
+TOOL_STATE = ("/.serena/",)
+
+
+def exclude_tool_state(worktree: str) -> list[str]:
+    added = []
+    common = Path(git(worktree, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    exclude = common / "info" / "exclude"
+    for pattern in TOOL_STATE:
+        probe = pattern.strip("/") + "/"
+        if not run(["git", "-C", worktree, "check-ignore", "-q", "--no-index", probe]).exit_code:
+            continue
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        existing = exclude.read_text() if exclude.exists() else ""
+        separator = "" if not existing or existing.endswith("\n") else "\n"
+        exclude.write_text(existing + separator + f"# added by workbench dispatch\n{pattern}\n")
+        added.append(f"{exclude}: {pattern}")
+    return added
+
+
+def await_shell(pane: str, timeout: float) -> None:
+    """A fresh Herdr pane needs a moment before its shell owns the foreground."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            info = herdr("pane", "process-info", "--pane", pane, timeout=10).get("process_info", {})
+        except Refusal:
+            info = {}
+        shell, foreground = info.get("shell_pid"), info.get("foreground_processes") or []
+        if shell and foreground and all(p.get("pid") == shell for p in foreground):
+            return
+        if time.monotonic() >= deadline:
+            raise Refusal(f"pane {pane} shell not ready within {timeout:g}s")
+        time.sleep(0.25)
+
+
 def render_prompt(task: TaskPacket, worktree: str, directory: Path) -> str:
     assignment = {"repo": task.repo, "branch": task.branch, "run": task.run_id}
     if task.external_ref:
@@ -72,6 +110,9 @@ You are the only agent on this task, in the isolated worktree `{worktree}`.
   The operator answers in this pane; there is no relay.
 - Commit your work on `{task.branch}` and leave the worktree clean. Do not merge, push,
   rebase the base branch or remove the worktree: `workbench finish` verifies and merges.
+- Leave `.serena/` in place; it is ignored. Do not move or delete files you did not
+  create to make the tree clean. If other tool state you did not author is
+  untracked and not ignored, report `blocked:environment` with the paths instead.
 - Finish by writing your final message to `{message}`. It must contain exactly one
   fenced block whose opening line is exactly ```agentic-outcome, holding one
   `agentic.outcome/1` JSON record with `"assignment": {json.dumps(assignment)}`.
@@ -123,8 +164,12 @@ def dispatch(*, repo: str, branch: str, base: str, prompt: str, run_id: Optional
         state.worktree = os.path.realpath(path)
         state.advance("worktree-created", f"workspace {state.workspace_id}, pane {state.pane_id}")
         store.save_state(state)
+        state.local_excludes = exclude_tool_state(state.worktree)
+        if state.local_excludes:
+            state.events.append(Event(phase="worktree-created", detail="local exclude: " + "; ".join(state.local_excludes)))
         state.setup = run([tool("SETUP"), "--worktree", state.worktree], timeout=3600)
         prompt_path.write_text(render_prompt(task, state.worktree, directory))
+        await_shell(state.pane_id, max(timeout, 30))
         argv = [tool("WORKER_START"), "--pane", state.pane_id, "--worktree", state.worktree,
                 "--timeout", str(timeout)]
         if accept_setup:
@@ -290,6 +335,8 @@ def finish(run_id: str, *, message: Optional[str], do_merge: bool, push: bool, k
     task, state = store.load_task(run_id), store.load_state(run_id)
     if state.phase not in FINISHABLE:
         raise Refusal(f"run {run_id} is {state.phase}; nothing to finish")
+    # Each attempt reports its own error; earlier refusals stay in events.
+    state.error = None
     try:
         if state.phase != "merged":
             require_stopped(state)
@@ -332,6 +379,7 @@ def abort(run_id: str, *, do_stop: bool, keep: bool, reason: Optional[str]) -> R
     state = store.load_state(run_id)
     if state.phase in ("done", "merged"):
         raise Refusal(f"run {run_id} is {state.phase}; abort would discard a merge record")
+    state.error = None
     try:
         if state.pane_id:
             listing = agents()

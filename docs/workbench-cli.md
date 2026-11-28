@@ -29,8 +29,14 @@ workbench abort <run> [--stop] [--keep-worktree] [--reason text]
 `dispatch` resolves the repository's main checkout, writes `task.json`, and runs
 `herdr worktree create --cwd <main> --branch <branch> --base <base> --label <run>
 --no-focus`. It then runs `workbench-worktree-setup` and renders `prompt.md`: the task
-text plus the run contract (ask in-pane, commit on the branch, do not merge, write the
-final message to `<run>/message.md`). Finally it calls `workbench-worker-start` with
+text plus the run contract (ask in-pane, commit on the branch, do not merge, do not
+move unauthored files to fake a clean tree, write the final message to
+`<run>/message.md`). The Serena MCP creates `.serena/` when it starts in a fresh
+worktree. If the repository does not ignore it, dispatch appends `/.serena/` once to
+the shared, uncommitted `$GIT_COMMON_DIR/info/exclude` and records that in
+`state.local_excludes`, so the clean-tree gate and removal barrier stay strict for
+everything else. Committing the ignore line (`workbench-serena-ignore`) is still
+preferred. Finally it calls `workbench-worker-start` with
 the default launcher `pi --name worker-<repo>-<run> @<run>/prompt.md`. The worker is
 an ordinary interactive Pi session, so an `ask_user` dialog makes Herdr report the
 pane as `blocked` and the operator answers in that pane. A custom launcher follows
