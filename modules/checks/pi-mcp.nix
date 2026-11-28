@@ -78,10 +78,6 @@
       (builtins.readFile ./_fixtures/pi-mcp-runtime-runner.py)
     );
   in {
-    checks.pi-mcp-requirements = pkgs.runCommand "pi-mcp-requirements" {nativeBuildInputs = [pkgs.nodejs];} ''
-      node ${pkgs.writeText "pi-mcp-requirements.mjs" (lib.replaceStrings ["@adapter@"] ["${adapter}"] (builtins.readFile ./_fixtures/pi-mcp-requirements.mjs))}
-      touch "$out"
-    '';
     checks.pi-native-project-config = assert lib.hasInfix ".pi/mcp.json" (builtins.readFile ../registry/_bootstrap.nix);
       pkgs.runCommand "pi-native-project-config" {} ''
         test -e ${project}

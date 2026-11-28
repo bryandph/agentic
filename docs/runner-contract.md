@@ -149,7 +149,7 @@ Leases live under
 (default state root `~/.local/state`). Repository locking serializes operations;
 writes are atomic. Fields are `service`, `owner`, `startedFor`, `workspace`,
 `tab`, `pane`, `command`, `startedAt`, `attached`, plus `state: "start-failed"`
-on a failed start. Current owner identity is `COTAL_NAME`, otherwise
+on a failed start. Current owner identity is
 `user:<login>`; attach deduplicates checkout paths.
 (`modules/registry/_worktree-services.py:23-55,123-132,151-168`.)
 
@@ -209,7 +209,7 @@ interpolation. It does not retry or answer prompts. It observes native Herdr
 state with a bounded timeout; `working` means started, `blocked` means blocked,
 and a returned shell, vanished pane or unresolved readiness fails closed.
 A future runner needs equivalent exclusive launch, checkout identity and native
-readiness evidence, not a mesh roster heuristic. Started is not assignment
+readiness evidence, not a presence heuristic. Started is not assignment
 acceptance. (`modules/registry/_worker-start.py:1,99-184`.)
 
 Worker-start emits one JSON record with `status`, `pane`, `workspace`,
@@ -299,10 +299,3 @@ Remaining gaps:
 - **Per-worktree services are not built in Phase 1.** There is no declaration
   for instance scope or per-worktree ports.
   (`modules/registry/_worktree.nix:633-676`.)
-- **Cotal run integration is not built here and awaits the Cotal upgrade.**
-  Preparation, launch and cleanup currently exchange local records and Herdr
-  observations, not Cotal run turns. This is a planned integration boundary,
-  not a property of record v2.
-  (`modules/registry/_worktree.nix:218-227`;
-  `modules/registry/_worker-start.py:57-70`;
-  `modules/registry/_worktree-remove.py:164-166`.)

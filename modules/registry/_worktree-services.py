@@ -21,7 +21,7 @@ def run(*args, cwd=None):
 
 
 def identity():
-    return os.environ.get("COTAL_NAME") or "user:" + getpass.getuser()
+    return "user:" + getpass.getuser()
 
 
 def main_checkout(worktree):

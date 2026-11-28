@@ -1,4 +1,4 @@
-"""Offline fixtures: real Git, PATH-faked Herdr, a scripted worker; no Cotal, tracker or model."""
+"""Offline fixtures: real Git, PATH-faked Herdr, a scripted worker; no tracker or model."""
 
 import fcntl
 import hashlib
@@ -241,7 +241,6 @@ assert prompt.startswith("Do happy") and '"issue": "BPH-1"' in prompt
 calls = [json.loads(line) for line in Path(os.environ["LOG"]).read_text().splitlines()]
 creates = [c for c in calls if c[:2] == ["worktree", "create"]]
 assert len(creates) == 1 and creates[0][creates[0].index("--branch") + 1] == "feat/happy"
-assert not any(c[:1] == ["cotal"] for c in calls)
 # Dispatch waited out the fresh pane's shell start-up before worker-start ran.
 assert sum(c[:2] == ["pane", "process-info"] for c in calls) >= 4
 exclude = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "info" / "exclude"
@@ -264,7 +263,7 @@ set_status(s["pane_id"], "done")
 v = finish("feat-happy", code=0)
 assert v["phase"] == "verified" and v["review"] == "skipped", v
 assert v["error"] is None and any("blocked" in e["detail"] for e in v["events"]), v
-assert v["outcome_kind"] == "result" and v["yield"] == {"status": "done", "note": "Done."}
+assert v["outcome_kind"] == "result"
 assert [i["verdict"] for i in v["verify"]["record"]["items"]] == ["ok", "ok"]
 assert v["gate"][0]["exit_code"] == 0 and Path(v["worktree"]).is_dir()
 assert (runs / "feat-happy" / "outcome.json").exists() and (runs / "feat-happy" / "verify.json").exists()
@@ -276,6 +275,10 @@ assert git(repo, "rev-parse", "main") == m["head"]
 assert git(root / "main" / "origin.git", "rev-parse", "main") == m["head"]
 assert not Path(m["worktree"]).exists() and m["removal"]["record"]["status"] == "removed"
 assert wb("status", "--json", code=0).stdout.strip() == "[]"
+assert json.loads(wb("status", "--json", "--all", code=0).stdout)[0]["agent"] == "exited"
+# Runs recorded with the removed yield mapping still load.
+legacy = state("feat-happy")
+(runs / "feat-happy" / "state.json").write_text(json.dumps({**legacy, "yield": {"status": "done", "note": "Done."}}))
 assert json.loads(wb("status", "--json", "--all", code=0).stdout)[0]["agent"] == "exited"
 finish("feat-happy", code=1)  # done runs are final
 
@@ -305,7 +308,7 @@ s = dispatch(repo, "fix/decide", "decision")
 set_status(s["pane_id"], "done")
 f = finish("fix-decide", "--merge", code=3)
 assert f["phase"] == "blocked" and f["outcome_kind"] == "blocked:decision"
-assert f["yield"] == {"status": "blocked", "note": "blocked:decision pick"} and Path(f["worktree"]).is_dir()
+assert "yield" not in f and Path(f["worktree"]).is_dir()
 
 # The repository lock serializes merges: a held lock refuses after its timeout.
 s = dispatch(repo, "feat/one", "one")

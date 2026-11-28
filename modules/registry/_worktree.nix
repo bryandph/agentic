@@ -528,11 +528,6 @@
   workerStartScript = pkgs:
     (import ./_worker-start.nix pkgs).override {setupScript = setupScript pkgs;};
 
-  workerRecoverScript = pkgs:
-    (import ./_seat-tools/package.nix pkgs "workbench-worker-recover").override {
-      workerStartScript = workerStartScript pkgs;
-    };
-
   workbenchScript = pkgs:
     (import ./_workbench/package.nix pkgs).override {
       setupScript = setupScript pkgs;
@@ -713,7 +708,7 @@ in {
   options.agentic.worktreeLib = lib.mkOption {
     type = lib.types.raw;
     readOnly = true;
-    description = "Creator-neutral setupScript pkgs, hooksScript pkgs (isolated Git hooks), teardownScript pkgs, workerStartScript pkgs, workerRecoverScript pkgs, removeScript pkgs, and workbenchScript pkgs (the flat delegation CLI).";
+    description = "Creator-neutral setupScript pkgs, hooksScript pkgs (isolated Git hooks), teardownScript pkgs, workerStartScript pkgs, removeScript pkgs, and workbenchScript pkgs (the flat delegation CLI).";
   };
-  config.agentic.worktreeLib = {inherit setupScript hooksScript teardownScript workerStartScript workerRecoverScript removeScript servicesScript workbenchScript;};
+  config.agentic.worktreeLib = {inherit setupScript hooksScript teardownScript workerStartScript removeScript servicesScript workbenchScript;};
 }

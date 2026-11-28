@@ -91,7 +91,6 @@ class RunState(Strict):
     setup: Optional[Step] = None
     worker: Optional[Step] = None
     outcome_kind: Optional[str] = None
-    yield_: Optional[Any] = Field(None, alias="yield")
     verify: Optional[Step] = None
     gate: list[Step] = Field(default_factory=list)
     head: Optional[str] = None

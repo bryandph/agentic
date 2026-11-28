@@ -1,5 +1,5 @@
 # Offline: real Git, PATH-faked Herdr, a scripted worker; real worker-start,
-# removal barrier and outcome CLIs. No Cotal, tracker, model or network.
+# removal barrier and outcome CLIs. No tracker, model or network.
 {...}: {
   perSystem = {pkgs, ...}: let
     setup = pkgs.writeScriptBin "workbench-worktree-setup" ''

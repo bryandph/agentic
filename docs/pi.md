@@ -157,7 +157,7 @@ probe, startAttempted and detail. Status is `blocked` and exit 6; do not launch 
 worker or accept a blocked setup. Failed-start tabs and leases remain inspectable.
 
 Leases in `$XDG_STATE_HOME/workbench/services/<main-path-hash>/<service>.json`
-record the owner (`COTAL_NAME`, otherwise `user:<login>`), start metadata and
+record the owner (`user:<login>`), start metadata and
 attached worktrees. Attaches update the list; successful teardown/remove only
 detach. Nothing is stopped automatically. A down service with an existing lease
 blocks without replacing its ownership; inspect and explicitly stop before retry.

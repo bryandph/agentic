@@ -33,12 +33,12 @@ Hard rules:
 
 ## Typed assignment outcomes
 
-`workbench-outcome` validates, extracts, and maps `agentic.outcome/1` records to
-Cotal yields; `workbench-verify` independently re-measures their evidence. Both
+`workbench-outcome` validates and extracts `agentic.outcome/1` records;
+`workbench-verify` independently re-measures their evidence. Both
 stdlib-only CLIs ship in consumer and contributor shells. Checks require explicit
 `--rerun-checks`; CI/Flux probes remain unknown. See the
-[outcome contract](docs/outcome-contract.md) for the schema, examples, exit codes,
-and Cotal ask shorthand.
+[outcome contract](docs/outcome-contract.md) for the schema, examples and exit
+codes.
 
 `workbench-decide` turns decision outcomes into bound checkpoint prompts, lists
 open decisions, and verifies scoped, single-use answers. It ships in the same
@@ -50,7 +50,7 @@ rules](docs/authority.md#standing-rules).
 ## Flat worker delegation
 
 `workbench dispatch | status | finish | abort` delegates one task to one worker in
-its own Herdr worktree, with no coordinator, seat or Cotal in the loop. The worker
+its own Herdr worktree, with no coordinator or seat in the loop. The worker
 escalates in its pane with `ask_user` and ends with one `agentic.outcome/1` record.
 `finish` validates that record, re-measures its evidence, runs local gate commands,
 then fast-forwards the base under a per-repository lock (push and worktree removal
@@ -379,73 +379,6 @@ the shared hook is retained; isolate those checkouts by entering their shells.
 Re-enter
 the affected checkout's shell to install a fresh hook afterwards.
 
-### Seat snapshots and fenced worker recovery
-
-`packages.<system>.pi-seat-snapshot` is an org-neutral Pi extension package;
-load its output with Pi's package configuration or `pi --extension <output>`.
-Consumer enabling is deliberately separate. With `COTAL_SPACE` and `COTAL_NAME`
-it writes `$XDG_STATE_HOME/cotal-seat/<space>/<name>.json` (default state home:
-`~/.local/state`) at session start and every 60 seconds, outside model turns.
-`COTAL_ID` supplies the instance id when available; the native session file and
-cwd come from Pi's lifecycle context. Without a safe space/name it is inert.
-Files use schema `agentic.seat-snapshot/1`, mode 0600, private directories,
-fsync plus atomic rename, and are removed on clean shutdown (including reload).
-No prompts, message contents or credentials enter the snapshot.
-
-**Diagnostic limitation:** qualified against Cotal 0.91.0 and Pi 1.4.0, the
-connector has no supported timer-side diagnostic read API. Pi's nested tool
-caller is tool-execution-scoped, not a lifecycle/timer API. We neither call the
-model nor inspect Cotal's private global runtime map. The writer records
-`connection: null` and `connectionError: "observation unavailable: connector has
-no supported diagnostics API (cotal <version>)"`. This is unavailable, not healthy.
-The nullable connection object remains reserved for a future supported reader.
-
-Both shell transports and this repository's dev shell include:
-
-```sh
-agentic-seat-snapshot --space <space> --name <presence-name> --json
-workbench-worker-recover --worker <name> --worktree <path> --space <space>
-workbench-worker-recover --worker <name> --worktree <path> --space <space> --action resume
-workbench-worker-recover --worker <name> --worktree <path> --space <space> --action replace --assignment <file>
-```
-
-The reader lists records with derived `stale` (older than 180 seconds **or** pid
-dead), liveness and queue fields when available. Unknown schemas are unavailable.
-Readers never delete snapshots. Recovery always emits one JSON record; without
-`--action` it only observes. Classes are `progressing`, `queue-stalled`, `blocked`,
-`hung-process`, `dead`, or `unknown`. A fresh heartbeat is not progress: frozen
-working `activeAt` text of at least 30 minutes signals a hung process; Herdr
-blocked plus unchanged presence of at least 10 minutes signals blocked. Git
-processes in the worktree aged at least 20 minutes include pid/etime. A supported
-fresh connector observation can identify a queue head stalled for 15 minutes.
-Missing diagnostics/ages remain unknown, never an invented healthy state.
-Hung-process output suggests `kill -TERM <pid>` for coordinator review; the tool
-never executes it or kills anything.
-
-Recovery refuses unless a known schema-1 snapshot's pid is dead, a complete mesh
-presence read proves the old name offline (absence from complete live presence
-also proves offline), and Herdr proves the single worker pane has no Pi process
-or unrecognized foreground runtime. Two agents for one worktree, live snapshots,
-partial reads, unknown process state and ambiguous panes all refuse. The existing
-`workbench-worker-start` barrier rechecks setup and the available foreground shell.
-
-`resume` passes the old readable session file to `pi-worker --resume` under a new
-presence incarnation `<name>-r<N>`. **Cotal resumes Pi as a history-preserving
-fork**, not an exact reopen: the source session stays untouched. The JSON attempt
-records both the source and the new Pi session returned by startup. `replace`
-requires the assignment and generates a private prompt combining it with branch,
-HEAD, recent commits and uncommitted status. Both preserve the checkout and all
-unresolved work; neither implies predecessor inbox inheritance. Follow-up DM text
-is emitted for the coordinator to send, never sent automatically. The coordinator
-must explicitly reconcile unacknowledged work and obtain assignment acceptance.
-
-A per-worktree lock and private launch receipt under
-`$XDG_STATE_HOME/agentic-worker-recover` serialize recovery and retain uncertain
-launch outcomes. A repeat against the predecessor name refuses even after a lost
-reply; inspect the recorded new incarnation and pane rather than retry blindly.
-Recover a subsequent dead incarnation by its new name. Receipts are fencing
-observations, not a competing work/assignment journal or authorization to merge.
-
 ### Worktree setup and verified teardown
 
 See the [runner contract](docs/runner-contract.md) for the same declaration,
@@ -465,7 +398,7 @@ The coordinator owns this sequence:
 3. Start the selected worker in its exact, available shell pane:
    `workbench-worker-start --pane <pane> --worktree <path> --timeout 30 -- <launcher> --prompt-file <file>`.
    The command checks setup and prompt-file readability before launching once,
-   without `exec`, then observes Herdr (never mesh roster presence). It refuses
+   without `exec`, then observes Herdr. It refuses
    missing, failed or stale setup; resolve that failure before launching.
 4. After review and repository-specific resource reconciliation, confirm the
    worker has finished and run
@@ -680,7 +613,7 @@ inspect it, detach its worktrees and stop it explicitly before retrying.
 Leases are atomically written under
 `$XDG_STATE_HOME/workbench/services/<repo-key>/<service>.json` (state defaults to
 `~/.local/state`). The repo key hashes the canonical main-checkout path. A lease
-records service, owner (`COTAL_NAME`, otherwise `user:<login>`), startedFor,
+records service, owner (`user:<login>`), startedFor,
 workspace, tab, pane, command, startedAt and attached worktrees. A repository lock
 serializes start, attach, detach and stop. Attaching to an owned service adds the
 worktree once. Setup step entries include `attach`, `owner` and optional lease
@@ -757,7 +690,7 @@ takes precedence over an older record's success/failure. `--check --json <path>`
 also prints `{status, code, digest, record}`; digest is SHA-256 of the exact
 record bytes, or null when no record exists. A missing/malformed record is
 never accepted as degraded. These records do not
-grant trust, prove mesh acceptance, replace native harness status or authorize
+grant trust, prove assignment acceptance, replace native harness status or authorize
 cleanup. Repository owners retain their safety flags and external-resource
 lifecycle policy.
 

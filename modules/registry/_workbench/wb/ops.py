@@ -240,7 +240,6 @@ def verify(task: TaskPacket, state: RunState, message: Optional[str]) -> None:
         state.advance("outcome-invalid", "assignment mismatch", error="; ".join(problems))
         return
     state.outcome_kind = outcome["kind"]
-    state.yield_ = run([tool("OUTCOME"), "yield", str(outcome_path)], parse=True).record
     if outcome["kind"] != "result":
         state.advance(NON_RESULT[outcome["kind"]], outcome["kind"], error=outcome.get("summary") or outcome["kind"])
         raise Outcome(outcome["kind"])

@@ -5,8 +5,8 @@ coordinator or seat in between. The operator (or any agent with a shell) dispatc
 a task, the worker runs in its own Herdr worktree, escalates with `ask_user` in its
 own pane, and ends with one `agentic.outcome/1` record. `workbench finish` then
 validates that record, runs a local gate, and fast-forwards the base branch under a
-per-repository lock. Each run pins at most one LLM context. Cotal, trackers and CI
-are not part of the loop.
+per-repository lock. Each run pins at most one LLM context. Trackers and CI are not
+part of the loop.
 
 The CLI is built with typer, pydantic and rich from the consumer's nixpkgs. It is in
 this repository's contributor shell and `packages.<system>.workbench`, and consumers
@@ -51,7 +51,7 @@ cannot be queried. It then:
    `workbench-outcome extract` and `validate`. The record's `assignment.repo` must
    match the task, and any `branch`, `run` or `issue` it carries must match too.
 2. Reports a non-`result` outcome (`blocked:*`, `failed`, `handoff`) as the phase
-   `blocked`, `failed` or `handoff`, with the Cotal-style yield mapping, and exits 3.
+   `blocked`, `failed` or `handoff` and exits 3.
    Nothing is merged.
 3. For a `result`, requires the worktree HEAD to be the task branch with no dirty or
    untracked paths, and runs `workbench-verify --rerun-checks` (unless the task was
@@ -129,4 +129,4 @@ and Herdr calls, live-worker refusal, outcome extraction, validation and assignm
 checks, verify mismatches, dirty trees and failing gate commands, non-result exit
 codes, lock timeout and serialization of concurrent merges, dirty main checkouts,
 push, abort with `--stop`, refused removal, and dispatch failures. Failed runs keep
-their worktrees. No Cotal, tracker, model or network is used.
+their worktrees. No tracker, model or network is used.

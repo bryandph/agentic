@@ -14,7 +14,6 @@ import sys
 SCHEMA_PATH = Path(os.environ.get("AGENTIC_OUTCOME_SCHEMA") or (
     Path(__file__).resolve().parents[3] / "schemas/agentic.outcome-1.json"
 ))
-ASK_SCHEMA = {"schema": "string", "kind": "string", "assignment": "record", "summary": "string"}
 BODIES = {
     "result": "result", "blocked:decision": "decision", "blocked:approval": "approval",
     "blocked:environment": "environment", "blocked:external": "external",
@@ -136,26 +135,6 @@ def load_valid(filename):
     return value
 
 
-def yield_record(value):
-    record = _yield_record(value)
-    note = (record["note"].splitlines() or [""])[0]
-    record["note"] = note if len(note) <= 200 else note[:199] + "…"
-    return record
-
-
-def _yield_record(value):
-    kind = value["kind"]
-    body = value[BODIES[kind]]
-    if kind == "result":
-        return {"status": "done", "note": value["summary"]}
-    if kind == "handoff":
-        return {"status": "handoff", "to": body["to"], "note": body["reason"]}
-    if kind == "failed":
-        return {"status": "blocked", "note": "failed: " + body["error"].splitlines()[0]}
-    identifier = body.get("id", body.get("code", body.get("waitingOn")))
-    return {"status": "blocked", "note": f"{kind} {identifier}"}
-
-
 def run_command(args):
     return subprocess.run(args, text=True, capture_output=True, timeout=120, check=False)
 
@@ -206,15 +185,12 @@ def evidence(value):
 def outcome_main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("ask-schema")
-    for name in ("validate", "extract", "yield"):
+    for name in ("validate", "extract"):
         sub = commands.add_parser(name)
         sub.add_argument("file", nargs="?" if name == "validate" else None, default="-")
     args = parser.parse_args()
     try:
-        if args.command == "ask-schema":
-            print(json.dumps(ASK_SCHEMA))
-        elif args.command == "extract":
+        if args.command == "extract":
             message = Path(args.file).read_text()
             blocks = re.findall(r"^```agentic-outcome[ \t]*\r?\n(.*?)^```[ \t]*\r?$", message, re.MULTILINE | re.DOTALL)
             if len(blocks) != 1:
@@ -224,9 +200,7 @@ def outcome_main():
                 raise ValueError("/: outcome block must contain a JSON object")
             print(json.dumps(value))
         else:
-            value = load_valid(args.file)
-            if args.command == "yield":
-                print(json.dumps(yield_record(value)))
+            load_valid(args.file)
         return 0
     except (OSError, ValueError) as exc:
         print(str(exc) if str(exc).startswith("/") else f"/: {exc}", file=sys.stderr)

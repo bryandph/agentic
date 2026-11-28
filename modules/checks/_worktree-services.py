@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory() as temp:
     main, tree = root / "main", root / "tree"
     main.mkdir()
     env = dict(os.environ, HOME=str(root), XDG_STATE_HOME=str(root / "state"),
-               COTAL_NAME="fixture-owner", TEST_MAIN=str(main), TEST_LOG=str(root / "herdr-log"))
+               LOGNAME="fixture-owner", USER="fixture-owner", TEST_MAIN=str(main), TEST_LOG=str(root / "herdr-log"))
     def call(*args, expected=0):
         p = subprocess.run(args, env=env, text=True, capture_output=True)
         assert p.returncode == expected, (args, p.returncode, p.stdout, p.stderr)
@@ -116,24 +116,24 @@ while True:
         assert lease['state']=='start-failed'
         again=execute(expected=6)['blocker']
         assert not again['startAttempted']
-        for item in (str(path),'fixture-owner','main-ws:t1','main-ws:p1',
+        for item in (str(path),'user:fixture-owner','main-ws:t1','main-ws:p1',
                      'workbench-services --worktree '+str(main)+' status database',
                      'workbench-services --worktree '+str(main)+' stop database',
-                     '--as-owner fixture-owner','workbench-services --worktree '+str(tree)+' detach'):
+                     '--as-owner user:fixture-owner','workbench-services --worktree '+str(tree)+' detach'):
             assert item in again['remediation'], (item,again)
             assert item in r['blocker']['remediation'], (item,r)
         call(services,'--worktree',str(tree),'stop','database',expected=1)
         call(teardown,'--worktree',str(tree))
         assert not json.loads(path.read_text())['attached']
-        env['COTAL_NAME']='other'
+        env['LOGNAME']=env['USER']='other'
         call(services,'--worktree',str(tree),'stop','database',expected=1)
-        call(services,'--worktree',str(tree),'--as-owner','fixture-owner','stop','database')
-        env['COTAL_NAME']='fixture-owner'
+        call(services,'--worktree',str(tree),'--as-owner','user:fixture-owner','stop','database')
+        env['LOGNAME']=env['USER']='fixture-owner'
         del env['TEST_FAIL_START']
         r=execute()
         assert r['status']=='ok'
         path=leases()[0]; lease=json.loads(path.read_text())
-        assert lease['owner']=='fixture-owner' and lease['attached']==[str(tree)]
+        assert lease['owner']=='user:fixture-owner' and lease['attached']==[str(tree)]
         assert lease['command']=='python3 "$TEST_LISTENER" "$TEST_PORT"'
         print('lease sample:',json.dumps(lease))
         calls=[json.loads(line) for line in (root/'herdr-log').read_text().splitlines()]

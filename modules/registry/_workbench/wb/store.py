@@ -61,7 +61,10 @@ def load_state(run_id: str) -> RunState:
     path = run_dir(run_id) / "state.json"
     if not path.exists():
         raise Refusal(f"no such run: {run_id}")
-    return RunState.model_validate_json(path.read_text())
+    record = json.loads(path.read_text())
+    # Runs recorded before the yield mapping was removed carry a stale key.
+    record.pop("yield", None)
+    return RunState.model_validate(record)
 
 
 def save_state(state: RunState) -> None:

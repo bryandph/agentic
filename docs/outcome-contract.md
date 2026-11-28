@@ -4,7 +4,7 @@ BPH-66 Phase 1 / BPH-11 introduces `agentic.outcome/1`: an assignment ends in
 exactly one typed outcome, not a mixture of a result, a question and a handoff.
 The receiver validates that record and independently re-measures its evidence.
 This is an interchange contract, not an assignment journal, approval mechanism,
-Cotal run program, supervisor, or decision queue. Validation cannot prove that a
+run program, supervisor, or decision queue. Validation cannot prove that a
 worker actually published only one final message; the receiver owns that boundary.
 
 The schema is [`schemas/agentic.outcome-1.json`](../schemas/agentic.outcome-1.json)
@@ -65,8 +65,6 @@ Evidence records are claims, not commands or permission to deploy or merge.
 workbench-outcome validate outcome.json
 workbench-outcome validate - < outcome.json
 workbench-outcome extract message.txt > outcome.json
-workbench-outcome yield outcome.json
-workbench-outcome ask-schema
 workbench-verify outcome.json
 workbench-verify --rerun-checks outcome.json
 ```
@@ -81,41 +79,6 @@ nothing on success and performs no probes.
 the parsed JSON object. Zero or multiple blocks, malformed JSON, and non-object
 JSON are errors (exit 1). Extraction does not replace validation: run `validate`
 on the extracted record before treating it as an outcome.
-
-`yield FILE` validates and prints a Cotal yield argument record; it does **not**
-contact Cotal or settle a workflow turn. Mapping:
-
-| Outcome | Printed record |
-| --- | --- |
-| `result` | `{"status":"done","note":"<summary>"}` |
-| `blocked:decision` | `{"status":"blocked","note":"blocked:decision <id>"}` |
-| `blocked:approval` | `{"status":"blocked","note":"blocked:approval <id>"}` |
-| `blocked:environment` | `{"status":"blocked","note":"blocked:environment <code>"}` |
-| `blocked:external` | `{"status":"blocked","note":"blocked:external <waitingOn>"}` |
-| `failed` | `{"status":"blocked","note":"failed: <error first line>"}` |
-| `handoff` | `{"status":"handoff","to":"<to>","note":"<reason>"}` |
-
-External blockers have no id/code field, so `waitingOn` is their note identifier.
-All generated notes use only the first line and are bounded to 200 Unicode
-characters; longer notes keep the first 199 characters followed by `…`.
-The caller supplies a turn identifier separately if Cotal needs one. A handoff
-does not authorize crossing a worktree or run boundary; Cotal's own restrictions
-still apply.
-
-### Cotal ask shorthand
-
-`ask-schema` prints:
-
-```json
-{"schema":"string","kind":"string","assignment":"record","summary":"string"}
-```
-
-This is the Cotal 0.91.0 `ask` **shorthand**, not JSON Schema. A run passes it as
-`ask`'s `schema` argument to require those four top-level fields and their kinds.
-Shorthand permits extra fields and cannot enforce the literal schema version,
-kind/body relationship, or nested fields. The receiver must still run
-`workbench-outcome validate` before using the reply. Core ships no run program in
-this phase.
 
 ## Re-measuring evidence
 
@@ -178,6 +141,6 @@ The file hash is illustrative and must be replaced with a measured hash.
 
 `nix build .#checks.<system>.outcome-contract` exercises valid records for every
 kind, missing required fields and their paths, kind/body mismatches, extraction,
-yield mapping, ask shorthand, file hashes, a local bare Git remote, deferred
+file hashes, a local bare Git remote, deferred
 probes and opt-in check command construction. No fixture needs network access,
-credentials, a broker, or a Nix daemon inside the build sandbox.
+credentials, or a Nix daemon inside the build sandbox.

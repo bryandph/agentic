@@ -1,15 +1,14 @@
 # worktree-worker-migration Specification
 
 ## Purpose
-How coordinators replace Workmux with Herdr-created worktrees, creator-neutral repository setup and Cotal messaging, with one owner per responsibility. Workmux was retired on 2026-10-31 under an operator waiver of the staged, all-harness qualification ("mesh is Pi-only"), recorded in the archived `retire-workmux` change. The qualification requirement below describes the original plan and was not executed for that retirement.
+How coordinators replace Workmux with Herdr-created worktrees and creator-neutral repository setup, with one owner per responsibility. Workmux was retired on 2026-10-31 under an operator waiver of the staged, all-harness qualification, recorded in the archived `retire-workmux` change. The qualification requirement below describes the original plan and was not executed for that retirement.
 ## Requirements
 ### Requirement: Single-owner replacement workflow
 The replacement workflow SHALL assign one accountable owner per responsibility:
 Herdr for workspace/worktree/pane lifecycle and terminal inspection; repository
 tooling for setup, environment, evidence and integration; existing launchers for
-harness and profile selection; each harness for its native reasoning and session
-history; Cotal for
-addressed messaging and any selected durable coordination journal. Missing
+harness and profile selection; and each harness for its native reasoning and session
+history. Missing
 barriers SHALL be explicit named gaps rather than claimed native parity. The
 workflow MUST NOT introduce another monolithic manager or competing execution
 journal. Installed-version help and source SHALL ground native capability claims.
@@ -19,13 +18,13 @@ journal. Installed-version help and source SHALL ground native capability claims
 - **THEN** the capability map identifies the missing setup barrier and its proposed owner instead of claiming the event proves readiness
 
 #### Scenario: Direct native use
-- **WHEN** the operator starts Pi or operates Herdr without a mesh workflow
+- **WHEN** the operator starts Pi or operates Herdr without a coordination workflow
 - **THEN** native reasoning, sessions and terminal/worktree operations remain available without a mandatory replacement framework
 
 ### Requirement: Observable startup and accepted assignment
 Readiness SHALL be distinct from presence, heartbeat, idle, terminal detection
-and broker message storage. Before accepting implementation work the workflow
-SHALL bind the repository, checkout, workspace, pane, native harness session, peer incarnation,
+and message storage. Before accepting implementation work the workflow
+SHALL bind the repository, checkout, workspace, pane, native harness session,
 assignment and attempt; confirm setup; observe trust/auth/setup blockers before
 model or project extensions are available; and obtain a correlated acceptance.
 Pi trust projection SHALL cover the checkout and its repository worktree parent.
@@ -36,7 +35,7 @@ credential or model fallback, or terminal injection presented as an accepted
 assignment SHALL be used.
 
 #### Scenario: Trust prompt before startup completes
-- **WHEN** a worker stops at a project-trust prompt while roster presence appears idle
+- **WHEN** a worker stops at a project-trust prompt while its pane appears idle
 - **THEN** the coordinator observes a blocked or unconfirmed launch and routes the decision to the operator seat without dispatching duplicate workers or bypassing trust
 
 #### Scenario: Trust projection failure only warns
@@ -104,7 +103,7 @@ unless another setup step fails.
 Both shell transports SHALL provide `workbench-worker-start` for a coordinator's
 existing Herdr shell pane and worktree. It SHALL check repository setup and
 prompt-file readability before launching once without replacing the pane shell.
-It SHALL observe Herdr, not roster presence, and emit one JSON record containing
+It SHALL observe Herdr and emit one JSON record containing
 status, resource binding, detected agent and native session when known, Herdr
 state, timestamp, and an ANSI-stripped pane tail of at most 40 lines. Only
 `started` SHALL exit zero. `blocked`, `not-started`, `launch-failed` and
@@ -137,53 +136,11 @@ MUST NOT be assumed to inherit its predecessor's inbox or session.
 
 #### Scenario: Delivery remains held after reconnect
 - **WHEN** transport reconnects but the queued steer has not been accepted or committed
-- **THEN** the attempt remains held for reconciliation and is not reported ready or completed merely because presence is fresh
+- **THEN** the attempt remains held for reconciliation and is not reported ready or completed merely because a heartbeat is fresh
 
 #### Scenario: Create result is uncertain
 - **WHEN** a worktree creation response is lost or the coordinator restarts
 - **THEN** the coordinator inspects existing owned Herdr/Git resources and resumes the binding or escalates uncertainty instead of blindly creating a second worker
-
-### Requirement: Timer-owned seat liveness snapshots
-An opt-in org-neutral Pi extension SHALL atomically write a private schema-1 seat
-snapshot at session start and every 60 seconds outside model turns, and remove
-its own file on clean shutdown. It SHALL record process, native session and
-worktree identity, not message contents or credentials. Unsupported connector
-diagnostics SHALL be explicitly unavailable, never inferred from presence or
-read from a private connector interface. Readers SHALL mark snapshots stale
-when older than 180 seconds or their process is dead, and SHALL treat unknown
-schemas as unavailable without deleting files.
-
-#### Scenario: Unsupported connector diagnostic API
-- **WHEN** the installed connector offers no supported timer-side diagnostic read
-- **THEN** the snapshot retains liveness/session identity with null connection and an explicit versioned unavailability reason
-
-#### Scenario: Clean shutdown
-- **WHEN** the extension runtime shuts down cleanly
-- **THEN** its timer stops and its own snapshot is removed without deleting a successor's file
-
-### Requirement: Explicit fenced recovery command
-The coordinator recovery command SHALL classify without action by default and
-SHALL require explicit resume or replace to launch. It SHALL prove the old Pi
-process gone using a known snapshot, complete mesh observation and Herdr process
-metadata, refusing ambiguous or duplicate ownership and partial observations.
-Recovery SHALL use the existing startup barrier and a new presence incarnation.
-Resume SHALL preserve history through the launcher's native Pi fork semantics;
-replacement SHALL require an explicit assignment plus checkout handover facts.
-A serialized launch receipt SHALL retain uncertain replies to prevent blind
-repeat launches. The command MUST NOT kill processes or automatically send DMs.
-
-#### Scenario: Old worker may still be alive
-- **WHEN** the pid is live, two agents map to the worktree, or absence cannot be proven
-- **THEN** both resume and replace refuse without launching
-
-#### Scenario: Resume source history
-- **WHEN** an explicitly requested resume passes fencing
-- **THEN** startup receives the old session as a fork source under a new presence name and the source file is left untouched
-- **AND** the coordinator receives follow-up DM text and the new session identity when startup observes it
-
-#### Scenario: Lost recovery launcher reply
-- **WHEN** the launcher result is uncertain or the caller repeats the old name
-- **THEN** the retained launch receipt prevents a second launch and directs inspection of the new incarnation
 
 ### Requirement: Evidence and integration retain governance
 Workers SHALL report results/blockers/questions to their coordinator. Decisions

@@ -123,37 +123,6 @@ class Contract(unittest.TestCase):
             self.file.write_text(message)
             self.assertEqual(self.cli("extract", str(self.file)).returncode, 1)
 
-    def test_yield_and_ask(self):
-        for kind in outcome.BODIES:
-            result = self.cli("yield", str(self.file), value=example(kind))
-            self.assertEqual(result.returncode, 0, result.stderr)
-            record = json.loads(result.stdout)
-            expected = {
-                "result": {"status": "done", "note": "Fixture outcome."},
-                "blocked:decision": {"status": "blocked", "note": "blocked:decision choose"},
-                "blocked:approval": {"status": "blocked", "note": "blocked:approval deploy"},
-                "blocked:environment": {"status": "blocked", "note": "blocked:environment nix-relativeworktrees"},
-                "blocked:external": {"status": "blocked", "note": "blocked:external upstream"},
-                "failed": {"status": "blocked", "note": "failed: Build failed."},
-                "handoff": {"status": "handoff", "to": "coordinator", "note": "Crosses repository boundary."},
-            }[kind]
-            self.assertEqual(record, expected)
-        self.assertEqual(json.loads(self.cli("ask-schema").stdout), outcome.ASK_SCHEMA)
-        for kind in outcome.BODIES:
-            value = example(kind)
-            body = value[outcome.BODIES[kind]]
-            field = {"result": "summary", "blocked:decision": "id", "blocked:approval": "id",
-                     "blocked:environment": "code", "blocked:external": "waitingOn",
-                     "failed": "error", "handoff": "reason"}[kind]
-            target = value if kind == "result" else body
-            target[field] = "x" * 400
-            note = outcome.yield_record(value)["note"]
-            self.assertEqual(len(note), 200)
-            self.assertTrue(note.endswith("…"))
-            if kind != "result":
-                target[field] = "first\nsecond"
-                self.assertNotIn("\n", outcome.yield_record(value)["note"])
-
     def verify(self, items, expected):
         value = example("result")
         value["result"]["evidence"] = items
