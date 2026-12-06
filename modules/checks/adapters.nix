@@ -35,6 +35,18 @@
                 field = "token";
               };
             };
+            user-only = {
+              tiers = ["user"];
+              command = pkgs: "${pkgs.hello}/bin/hello";
+            };
+            native-oauth = {
+              type = "http";
+              url = "https://gateway.fixture.example/mcp";
+              oauth = {
+                clientId = "fixture-public";
+                scopes = ["openid" "api"];
+              };
+            };
             docs = {
               type = "http";
               url = "https://docs.fixture.example/mcp";
@@ -48,13 +60,21 @@
 
           flake.agenticProbe.hmPublished = config.flake.modules.homeManager ? agentic;
 
-          perSystem = {config, ...}: {
-            packages = {
-              fixture-claude-config = config.mcp-servers.configs.claude-code;
-              fixture-codex-config = config.mcp-servers.configs.codex;
-              fixture-opencode-config = config.mcp-servers.configs.opencode;
+          perSystem = let
+            topConfig = config;
+          in
+            {
+              config,
+              pkgs,
+              ...
+            }: {
+              packages = {
+                fixture-claude-config = config.mcp-servers.configs.claude-code;
+                fixture-codex-config = config.mcp-servers.configs.codex;
+                fixture-opencode-config = config.mcp-servers.configs.opencode;
+                fixture-antigravity-config = (topConfig.agentic.devenvLib.projectFiles pkgs).".agents/mcp_config.json".source;
+              };
             };
-          };
         })
       ];
     };
@@ -68,12 +88,15 @@
         claude=${fixture.packages.${system}.fixture-claude-config}
         codex=${fixture.packages.${system}.fixture-codex-config}
         opencode=${fixture.packages.${system}.fixture-opencode-config}
+        antigravity=${fixture.packages.${system}.fixture-antigravity-config}
 
         claude_names=$(jq -r '.mcpServers | keys | join(",")' "$claude")
         codex_names=$(python -c 'import sys, tomllib; print(",".join(sorted(tomllib.load(open(sys.argv[1], "rb"))["mcp_servers"])))' "$codex")
         opencode_names=$(jq -r '.mcp | keys | join(",")' "$opencode")
         [ "$claude_names" = "$codex_names" ]
         [ "$claude_names" = "$opencode_names" ]
+        [ "$claude_names" = "$(jq -r '.mcpServers | keys | join(",")' "$antigravity")" ]
+        [ "$claude_names" = "docs,forge,native-oauth,serena" ]
 
         # .mcp.json (claude-code flavor): registry entries under
         # mcpServers, stdio command wrapped, http header untouched.
@@ -91,9 +114,15 @@
         [ "$(jq -r '.mcp.docs.type' "$opencode")" = remote ]
         [ "$(jq -r '.mcp.docs.url' "$opencode")" = "https://docs.fixture.example/mcp" ]
 
-        # No plaintext anywhere: the only credential material in either
-        # artifact is the CLI invocation / env reference.
-        ! grep -riE 'fixture-secret|hvs\.' "$claude" "$opencode"
+        # agy uses command or serverUrl, not the Claude url/type keys.
+        jq -e --arg wrapper "$wrapper" '.mcpServers | .forge == {command: $wrapper, args: ["-t", "stdio"]} and
+          .docs.serverUrl == "https://docs.fixture.example/mcp" and
+          (.docs | has("url") or has("type") | not) and
+          .["native-oauth"] == {serverUrl: "https://gateway.fixture.example/mcp", oauth: {clientId: "fixture-public"}}' "$antigravity"
+        [ "$(jq -r '.mcpServers.docs.headers.Authorization' "$antigravity")" = 'Bearer ''${DOCS_API_KEY}' ]
+
+        # No plaintext anywhere: only CLI invocations or env references.
+        ! grep -riE 'fixture-secret|hvs\.' "$claude" "$opencode" "$antigravity"
 
         touch $out
       '';

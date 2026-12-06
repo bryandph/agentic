@@ -810,17 +810,17 @@ agentic.agents.builder = {
 };
 ```
 
-The project bootstrap places Claude and OpenCode Markdown agents and Codex
-standalone TOML agents. `nix run .#write-agent-roles` refreshes those directories
+The project bootstrap places Claude and OpenCode Markdown agents, Codex
+standalone TOML agents, and Antigravity roles under `.agents/agents/`. `nix run .#write-agent-roles` refreshes those directories
 without the rest of shell bootstrap. Nonempty unmanaged directories are refused
 rather than overwritten. Rendered farms are also available through
-`agentic.agentsLib.{claudeAgentsDir,codexAgentsDir,opencodeAgentsDir} pkgs`.
+`agentic.agentsLib.{claudeAgentsDir,codexAgentsDir,opencodeAgentsDir,antigravityAgentsDir} pkgs`.
 Pi consumes the shared body as a prompt in its current session, not as a native
 subagent or automatic model switch. Codex roles inherit their parent's sandbox;
 capabilities are not a universal security boundary. Codex's launch-time reader
 rejects individual role symlinks, so its directory contains regular TOML files.
 
-`platforms` selects where an agent is rendered (default: the four harnesses).
+`platforms` selects where an agent is rendered (default: all five harnesses).
 MCP references are validated on every platform: undefined servers fail
 rendering and external servers warn. `scope.delegateTo` must name registered
 agents on every platform.

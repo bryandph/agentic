@@ -4,15 +4,15 @@
 Single declarative MCP server definition set with user/project tiering, a modular CLI secret backend, forge instances, and pinned server packages — delivered through upstream modules so every consumer artifact derives from one definition, with coverage for MCP-less harnesses.
 ## Requirements
 ### Requirement: Single server definition, tiered delivery via upstream modules
-The registry SHALL hold exactly one definition per MCP server, carrying a tier attribute (`user` | `project`). Delivery adapters SHALL feed that one definition into the upstream registries rather than rendering file formats in core: home-manager `programs.mcp`/mcp-servers-nix wiring for user-tier servers, and mcp-servers-nix project flavors for `.mcp.json`, `.codex/config.toml`, and OpenCode configuration. A server SHALL be definable in both tiers without duplicating its definition. The effective project-tier server-name set SHALL be identical across Claude Code, OpenCode, and Codex unless a server explicitly declares a documented harness restriction.
+The registry SHALL hold exactly one definition per MCP server, carrying a tier attribute (`user` | `project`). Delivery adapters SHALL feed that one definition into upstream modules where supported: home-manager `programs.mcp`/mcp-servers-nix wiring for user-tier servers, and mcp-servers-nix project flavors for `.mcp.json`, `.codex/config.toml`, and OpenCode configuration. Antigravity SHALL receive a project `.agents/mcp_config.json` from the same project-tier selection, using native `serverUrl` and stdio command fields and leaving user settings alone. A server SHALL be definable in both tiers without duplicating its definition. The effective project-tier server-name set SHALL be identical across Claude Code, OpenCode, Codex, and Antigravity unless a server explicitly declares a documented harness restriction.
 
 #### Scenario: one definition renders to all consumers
 - **WHEN** a project-tier server is defined once in the registry
-- **THEN** the project Claude Code, OpenCode, and Codex artifacts contain consistent configuration derived from that definition
+- **THEN** the project Claude Code, OpenCode, Codex, and Antigravity artifacts contain consistent configuration derived from that definition
 
 #### Scenario: platform servers have harness parity
 - **WHEN** Kubernetes, OpenTofu, AWS, Azure, and GCP are enabled for the project tier
-- **THEN** each server appears in all three project artifacts with a lock-pinned executable and equivalent non-secret runtime configuration
+- **THEN** each server appears in all four managed project artifacts with a lock-pinned executable and equivalent non-secret runtime configuration
 
 #### Scenario: no dual definition remains after migration
 - **WHEN** the environment repository's migration completes

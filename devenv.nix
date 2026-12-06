@@ -70,6 +70,7 @@ in {
   ];
 
   mcp-servers = config.agentic.devenvLib.managedMcpConfig pkgs;
+  files = config.agentic.devenvLib.projectFiles pkgs;
   packages = config.agentic.devenvLib.packages pkgs;
   enterShell = config.agentic.devenvLib.bootstrapScript pkgs;
   claude.code.hooks.agentic-worktree-setup = {

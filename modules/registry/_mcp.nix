@@ -257,6 +257,16 @@
     // lib.optionalAttrs (bearerMatch != null) {
       bearer_token_env_var = builtins.elemAt bearerMatch 0;
     };
+
+  # Match `agy mcp add`: transport is selected by command vs serverUrl.
+  # OAuth state stays client-owned. Only clientId is documented for public
+  # client config; do not treat Claude's scope/callback keys as agy settings.
+  transformAntigravityServer = _: server:
+    builtins.removeAttrs server ["type" "url" "oauth"]
+    // lib.optionalAttrs (server ? url) {serverUrl = server.url;}
+    // lib.optionalAttrs (server ? oauth) {
+      oauth = {inherit (server.oauth) clientId;};
+    };
 in {
   options.agentic.mcp = {
     httpSecretDelivery = lib.mkOption {
@@ -285,8 +295,8 @@ in {
       readOnly = true;
       description = ''
         Registry helpers for delivery adapters and the agent registry:
-        `serversForTier`, `render`, `renderTier`, `renderCodexTier`, `httpSecretRefs`,
-        `validateAgentRefs`.
+        `serversForTier`, `render`, `renderTier`, `renderCodexTier`,
+        `renderAntigravityTier`, `httpSecretRefs`, `validateAgentRefs`.
       '';
     };
   };
@@ -334,6 +344,9 @@ in {
         lib.mapAttrs (render pkgs)
         (cfg.lib.serversForTier tier)
       );
+
+    renderAntigravityTier = pkgs: tier:
+      lib.mapAttrs transformAntigravityServer (cfg.lib.renderTier pkgs tier);
 
     # Secret requirements of http servers (any tier) — the set the
     # shell bootstrap must export for client-side header expansion.

@@ -309,8 +309,15 @@
 
           claude = frontmatter('.claude/agents/builder.md')
           opencode = frontmatter('.opencode/agents/builder.md')
+          agy_path = pathlib.Path('.agents/agents/builder/agent.md')
+          agy = frontmatter(agy_path)
           codex = tomllib.loads(pathlib.Path('.codex/agents/builder.toml').read_text())
-          assert claude['description'] == codex['description'] == opencode['description']
+          assert claude['description'] == codex['description'] == opencode['description'] == agy['description']
+          assert agy == {'name': 'builder', 'description': claude['description'], 'mainAgent': True, 'subagent': True}
+          assert not agy_path.is_symlink()
+          assert codex['developer_instructions'].strip() in agy_path.read_text()
+          assert 'File edits: not permitted' in pathlib.Path('.agents/agents/reviewer/agent.md').read_text()
+          assert {p.parent.name for p in pathlib.Path('.agents/agents').glob('*/agent.md')} == {'builder', 'reviewer'}
           assert claude['model'] == 'haiku'
           assert claude['maxTurns'] == 8
           assert opencode['model'] == 'fixture/small'
@@ -341,6 +348,29 @@
           rm .codex/agents/personal.toml
           ${p.placeAgents}
           test -L .codex/agents
+
+          mkdir -p ../agy-collision/.agents/agents ../agy-collision/.agents/skills
+          cd ../agy-collision
+          echo 'keep role' > .agents/agents/personal.md
+          echo 'keep skill' > .agents/skills/SKILL.md
+          if ( ${p.placeAgents} ); then
+            echo 'unmanaged Antigravity directory unexpectedly replaced' >&2
+            exit 1
+          fi
+          test "$(cat .agents/agents/personal.md)" = 'keep role'
+          test ! -e .claude
+          mv .agents/agents local-agents
+          ln -s ../local-agents .agents/agents
+          if ( ${p.placeAgents} ); then
+            echo 'unmanaged Antigravity symlink unexpectedly replaced' >&2
+            exit 1
+          fi
+          test "$(cat .agents/agents/personal.md)" = 'keep role'
+          rm .agents/agents
+          ${p.placeAgents}
+          ${p.placeAgents}
+          test -f .agents/agents/builder/agent.md
+          test "$(cat .agents/skills/SKILL.md)" = 'keep skill'
 
           touch $out
         '';

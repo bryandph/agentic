@@ -256,8 +256,8 @@
       };
 
       platforms = lib.mkOption {
-        type = lib.types.listOf (lib.types.enum ["claude" "codex" "opencode" "pi"]);
-        default = ["claude" "codex" "opencode" "pi"];
+        type = lib.types.listOf (lib.types.enum ["claude" "codex" "opencode" "pi" "antigravity"]);
+        default = ["claude" "codex" "opencode" "pi" "antigravity"];
         description = "Platforms this agent is rendered for.";
       };
     };
@@ -402,6 +402,22 @@
     ${lib.optionalString (agent.codex.model != null) "model = ${builtins.toJSON agent.codex.model}\n"}${lib.optionalString (agent.codex.reasoningEffort != null) "model_reasoning_effort = ${builtins.toJSON agent.codex.reasoningEffort}\n"}
   '';
 
+  renderAntigravity = name: agent: ''
+    ---
+    name: ${builtins.toJSON name}
+    description: ${builtins.toJSON agent.description}
+    mainAgent: true
+    subagent: true
+    ---
+
+    ${compileBody name agent}
+
+    Scope and capability limits below are instructions, not a sandbox.
+
+    ## Capabilities
+
+    ${capabilitySentences agent}'';
+
   renderPi = name: agent: ''
     ---
     description: ${builtins.toJSON agent.description}
@@ -463,10 +479,27 @@
         (forPlatform "codex"))}
     '';
 
+  antigravityAgentsDir = pkgs:
+    pkgs.runCommand "agentic-antigravity-agents" {} ''
+      mkdir -p "$out"
+      ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: agent: ''
+          role="$out"/${lib.escapeShellArg name}
+          mkdir -p "$role"
+          cp ${pkgs.writeText "agent.md" (renderAntigravity name agent)} "$role/agent.md"
+        '')
+        (forPlatform "antigravity"))}
+    '';
+
   # Check every destination before changing any of them. Never nest a
   # generated farm inside a user's real, nonempty agents directory.
   placeScript = pkgs: ''
-    for agentic_dir in .claude/agents .codex/agents .opencode/agents; do
+    if [ -L .agents/agents ]; then
+      case "$(readlink .agents/agents)" in
+        ${builtins.storeDir}/*-agentic-antigravity-agents) ;;
+        *) echo 'agentic: refusing to replace unmanaged .agents/agents symlink' >&2; exit 1 ;;
+      esac
+    fi
+    for agentic_dir in .claude/agents .codex/agents .opencode/agents .agents/agents; do
       if [ -e "$agentic_dir" ] && [ ! -L "$agentic_dir" ]; then
         if [ ! -d "$agentic_dir" ] || [ -n "$(ls -A "$agentic_dir")" ]; then
           echo "agentic: refusing to replace unmanaged $agentic_dir; move its definitions into the Nix registry first" >&2
@@ -474,8 +507,8 @@
         fi
       fi
     done
-    mkdir -p .claude .codex .opencode
-    for agentic_dir in .claude/agents .codex/agents .opencode/agents; do
+    mkdir -p .claude .codex .opencode .agents
+    for agentic_dir in .claude/agents .codex/agents .opencode/agents .agents/agents; do
       if [ -d "$agentic_dir" ] && [ ! -L "$agentic_dir" ]; then
         rmdir "$agentic_dir"
       fi
@@ -486,6 +519,7 @@
     agentic_link ${agentsDir "claude" renderClaude "md" "claude-agents" pkgs} .claude/agents
     agentic_link ${codexAgentsDir pkgs} .codex/agents
     agentic_link ${agentsDir "opencode" renderOpencode "md" "opencode-agents" pkgs} .opencode/agents
+    agentic_link ${antigravityAgentsDir pkgs} .agents/agents
   '';
 in {
   options.agentic = {
@@ -511,6 +545,8 @@ in {
         .claude/agents / .opencode/agents), and the derivation
         helpers `claudeTools` / `opencodePermission`. Codex: `renderCodex`,
         `codexAgentsDir pkgs` (standalone .codex/agents/*.toml roles).
+        Antigravity: `renderAntigravity` and `antigravityAgentsDir pkgs`
+        (.agents/agents/<name>/agent.md).
         `placeScript pkgs` safely places project agent directories. Pi: `renderPi`,
         `piPackage pkgs` (local package of /role-<name> prompt templates).
         `compileBody` is the shared body before platform framing.
@@ -519,7 +555,7 @@ in {
   };
 
   config.agentic.agentsLib = {
-    inherit compileBody renderClaude renderCodex renderOpencode renderPi piPackage claudeTools opencodePermission placeScript codexAgentsDir;
+    inherit compileBody renderClaude renderCodex renderOpencode renderAntigravity renderPi piPackage claudeTools opencodePermission placeScript codexAgentsDir antigravityAgentsDir;
     claudeAgentsDir = agentsDir "claude" renderClaude "md" "claude-agents";
     opencodeAgentsDir = agentsDir "opencode" renderOpencode "md" "opencode-agents";
   };

@@ -4,7 +4,8 @@
 # so both transports produce the same artifact set.
 #
 # Devenv's managed-file lifecycle places `.mcp.json`,
-# `.codex/config.toml`, and the OpenCode config. On shell entry this
+# `.codex/config.toml`, `.agents/mcp_config.json`, and the OpenCode config.
+# On shell entry this
 # module also links Pi's native `.pi/mcp.json` to the same project-tier
 # MCP artifact because Pi does not read Claude's root-level filename,
 # then idempotently places agent directories, the generated `.serena/project.yml` +
@@ -26,27 +27,39 @@
   mcpLib = import "${agenticInputs.mcpServersSrc}/lib";
 
   projectConfigFor = pkgs: flavor:
-    (mcpLib.evalModule pkgs (
-      {
-        inherit flavor;
-        settings.servers =
-          if flavor == "codex"
-          then acfg.mcp.lib.renderCodexTier pkgs "project"
-          else acfg.mcp.lib.renderTier pkgs "project";
+    if flavor == "antigravity"
+    then
+      (pkgs.formats.json {}).generate "antigravity-project-mcp.json" {
+        mcpServers = acfg.mcp.lib.renderAntigravityTier pkgs "project";
       }
-      // lib.optionalAttrs (flavor == "opencode") {
-        settings = {
-          servers = acfg.mcp.lib.renderTier pkgs "project";
-          mcp = acfg.mcp.lib.openCodeOAuth pkgs "project";
-        };
-      }
-      // lib.optionalAttrs (flavor == "codex") {
-        format = "toml";
-        fileName = "config.toml";
-      }
-    ))
+    else
+      (mcpLib.evalModule pkgs (
+        {
+          inherit flavor;
+          settings.servers =
+            if flavor == "codex"
+            then acfg.mcp.lib.renderCodexTier pkgs "project"
+            else acfg.mcp.lib.renderTier pkgs "project";
+        }
+        // lib.optionalAttrs (flavor == "opencode") {
+          settings = {
+            servers = acfg.mcp.lib.renderTier pkgs "project";
+            mcp = acfg.mcp.lib.openCodeOAuth pkgs "project";
+          };
+        }
+        // lib.optionalAttrs (flavor == "codex") {
+          format = "toml";
+          fileName = "config.toml";
+        }
+      ))
     .config
     .configFile;
+
+  # The pinned upstream module does not provide an Antigravity flavor.
+  # Use the same devenv managed-file lifecycle under both transports.
+  projectFiles = pkgs: {
+    ".agents/mcp_config.json".source = projectConfigFor pkgs "antigravity";
+  };
 
   managedMcpConfig = pkgs: {
     flavors = {
@@ -93,11 +106,11 @@ in {
   options.agentic.devenvLib = lib.mkOption {
     type = lib.types.raw;
     readOnly = true;
-    description = "Bootstrap building blocks: `bootstrapScript pkgs`, `projectConfigFor pkgs flavor`, `managedMcpConfig pkgs`, `packages pkgs`, `gitHooksModule` (standalone hook lifecycle), and `shellModule` (the devenv module body both transports wire).";
+    description = "Bootstrap building blocks: `bootstrapScript pkgs`, `projectConfigFor pkgs flavor`, `projectFiles pkgs`, `managedMcpConfig pkgs`, `packages pkgs`, `gitHooksModule` (standalone hook lifecycle), and `shellModule` (the devenv module body both transports wire).";
   };
 
   config.agentic.devenvLib = {
-    inherit bootstrapScript managedMcpConfig projectConfigFor;
+    inherit bootstrapScript managedMcpConfig projectConfigFor projectFiles;
     gitHooksModule = import ../_git-hooks/devenv.nix;
     # Workflow CLIs the shell should carry: worktree setup/teardown and hook
     # diagnostics; knowledge search (the CLI
@@ -117,6 +130,7 @@ in {
         acfg.secretScanning.lib.devenvModule
       ];
       mcp-servers = managedMcpConfig pkgs;
+      files = projectFiles pkgs;
       packages = acfg.devenvLib.packages pkgs;
       enterShell = bootstrapScript pkgs;
       # One worktree setup path for ALL creators (agentic-devenv spec):

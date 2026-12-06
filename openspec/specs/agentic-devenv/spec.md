@@ -5,8 +5,9 @@ Project shell bootstrap of workflow artifacts (MCP config, agent dirs, memory pl
 ## Requirements
 ### Requirement: Shell bootstrap of workflow artifacts
 The Devenv module SHALL place MCP config (`.mcp.json`, OpenCode configuration,
-and `.codex/config.toml`), agent directories (`.claude/agents` and
-`.opencode/agents`), the generated `.serena/project.yml`, and the generated
+`.codex/config.toml`, and `.agents/mcp_config.json`), agent directories
+(`.claude/agents`, `.codex/agents`, `.opencode/agents`, and `.agents/agents`),
+the generated `.serena/project.yml`, and the generated
 read-only memory namespace. Registries SHALL supply those artifacts. Bootstrap
 SHALL be idempotent when its inputs are unchanged. Project MCP files SHALL use
 Devenv's managed-file lifecycle rather than shell-entry `ln` commands. Dynamic
@@ -18,7 +19,7 @@ require `.workmux.yaml` after retirement.
 
 #### Scenario: fresh clone becomes workflow-complete
 - **WHEN** a consumer repo is cloned and its dev shell entered once
-- **THEN** all three project MCP artifacts, agent directories and memory artifacts are present and match the declared configuration
+- **THEN** the managed project MCP artifacts, agent directories and memory artifacts are present and match the declared configuration
 - **AND** committed instructions remain available from the clone without a generated Workmux configuration
 
 #### Scenario: managed project MCP files are stable
@@ -30,11 +31,11 @@ require `.workmux.yaml` after retirement.
 - **THEN** shell preparation fails with a diagnostic instead of silently overwriting the file
 
 ### Requirement: Flake-first devenv module, native transport optional
-The Devenv module SHALL be fully functional under flake consumption (the flake-parts `devenv.shells` path) — this is the primary contract and no capability may require the devenv-native transport. The module SHALL additionally be consumable devenv-natively (`devenv.yaml` imports / polyrepo `inputs.<name>.devenv.config`) as an opt-in for repos wanting the eval-cache/worktree benefits; a repo using the native transport alongside a flake MUST keep the two core pins coherent (`devenv.yaml` generated from or CI-checked against `flake.lock`, which remains the authoritative version statement). Both transports SHALL use the same Devenv managed-file declarations and project-tier renderer for Claude Code, OpenCode, and Codex. Where Devenv's first-party integrations already own a compatible artifact without creating another writer, the module SHALL build on them; otherwise the generic Devenv files layer SHALL provide transport-neutral placement.
+The Devenv module SHALL be fully functional under flake consumption (the flake-parts `devenv.shells` path) — this is the primary contract and no capability may require the devenv-native transport. The module SHALL additionally be consumable devenv-natively (`devenv.yaml` imports / polyrepo `inputs.<name>.devenv.config`) as an opt-in for repos wanting the eval-cache/worktree benefits; a repo using the native transport alongside a flake MUST keep the two core pins coherent (`devenv.yaml` generated from or CI-checked against `flake.lock`, which remains the authoritative version statement). Both transports SHALL use the same Devenv managed-file declarations and project-tier renderer for Claude Code, OpenCode, Codex, and Antigravity. Where Devenv's first-party integrations already own a compatible artifact without creating another writer, the module SHALL build on them; otherwise the generic Devenv files layer SHALL provide transport-neutral placement.
 
 #### Scenario: flake consumption is complete
 - **WHEN** a consumer uses only the flake-parts transport
-- **THEN** every module capability, including all three project MCP artifacts, is available with no devenv-native config present
+- **THEN** every module capability, including all managed project MCP artifacts, is available with no devenv-native config present
 
 #### Scenario: opt-in devenv-native consumption matches
 - **WHEN** a repo opts into the devenv-native transport and enters the
