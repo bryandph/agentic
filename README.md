@@ -52,9 +52,11 @@ rules](docs/authority.md#standing-rules).
 `workbench dispatch | status | finish | abort` delegates one task to one worker in
 its own Herdr worktree, with no coordinator or seat in the loop. The worker
 escalates in its pane with `ask_user` and ends with one `agentic.outcome/1` record.
-`finish` validates that record, re-measures its evidence, runs local gate commands,
-then fast-forwards the base under a per-repository lock (push and worktree removal
-are explicit flags). Run state is under `$XDG_STATE_HOME/workbench/runs/`. It ships in
+`finish` validates that record, re-measures its evidence and runs the configured
+local gates. By default it keeps the worktree for review. With authority to
+integrate, `finish --merge` fast-forwards the base under a per-repository lock
+and removes the worktree unless `--keep-worktree` is set. `--push` implies
+`--merge` and also publishes the result. Run state is under `$XDG_STATE_HOME/workbench/runs/`. It ships in
 the contributor shell, as `packages.<system>.workbench`, and as
 `worktreeLib.workbenchScript pkgs`. See [flat worker delegation](docs/workbench-cli.md).
 

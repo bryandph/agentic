@@ -1,12 +1,17 @@
 # Flat worker delegation (`workbench`)
 
-BPH-104 adds `workbench`, a CLI that delegates one task to one worker without a
-coordinator or seat in between. The operator (or any agent with a shell) dispatches
-a task, the worker runs in its own Herdr worktree, escalates with `ask_user` in its
-own pane, and ends with one `agentic.outcome/1` record. `workbench finish` then
-validates that record, runs a local gate, and fast-forwards the base branch under a
-per-repository lock. Each run pins at most one LLM context. Trackers and CI are not
-part of the loop.
+An operator or authorized caller dispatches one task to one worker. The worker
+runs in a Herdr worktree, asks questions with `ask_user` in its pane and returns
+one `agentic.outcome/1` record. Each run uses at most one model context.
+`workbench finish` verifies the result locally and keeps the worktree for review.
+Integration requires `--merge` or `--push`. Workbench does not consult a tracker,
+wait for CI or grant permission to merge.
+
+The CLI invokes `herdr` for its local worktree and pane operations. A graphical
+client such as Sheprd can display sessions. Herdr Core's remote terminal support
+alone does not move Workbench run state, prepare a remote checkout or provision
+a sandbox. See the [runner contract](runner-contract.md#known-gaps) for the
+boundaries of this implementation.
 
 The CLI is built with typer, pydantic and rich from the consumer's nixpkgs. It is in
 this repository's contributor shell and `packages.<system>.workbench`, and consumers
