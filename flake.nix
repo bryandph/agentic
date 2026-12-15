@@ -60,7 +60,6 @@
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
       inputs = {
-        treefmt-nix.follows = "treefmt-nix";
         flake-parts.follows = "flake-parts";
       };
     };
