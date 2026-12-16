@@ -5,8 +5,8 @@
 # and drift-checked, so every harness and forge view sees the same
 # skills without a shell.
 #
-# Core ships skills for the capabilities it wires (work tracking,
-# memory); they join the library when the capability is enabled.
+# Documentation guidance is on by default. Work tracking and memory
+# join the library when their respective capabilities are enabled.
 # Consumers add their own entries to the same attrset.
 {
   flake.modules.flake.agentic = {
@@ -56,6 +56,11 @@
   in {
     options.agentic.skills = {
       coordination.enable = lib.mkEnableOption "Herdr worktree, coordinator merge and worker rebase skills";
+      writingHumanReadableDocs.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Include the writing-human-readable-docs skill for Markdown documentation.";
+      };
 
       library = lib.mkOption {
         type = lib.types.attrsOf skillType;
@@ -85,6 +90,14 @@
 
     config = lib.mkMerge [
       {agentic.skills.lib = {inherit renderedFiles;};}
+
+      (lib.mkIf cfg.writingHumanReadableDocs.enable {
+        agentic.skills.library.writing-human-readable-docs = {
+          canonical = ../skills/writing-human-readable-docs/SKILL.md;
+          title = "Rules for Human-Readable Documentation";
+          description = "Write, audit, and refactor technical documentation, READMEs, and knowledge-base notes so they are concise, scannable, and clear for human readers without sacrificing machine parsability. Use when creating or editing Markdown docs, guides, runbooks, or system notes.";
+        };
+      })
 
       (lib.mkIf cfg.coordination.enable {
         agentic.skills.library = {
@@ -118,7 +131,7 @@
         agentic.skills.library.memory = {
           canonical = ../skills/memory/SKILL.md;
           title = "Memory";
-          description = "Search, propose and curate this repository's knowledge bundle (Open Knowledge Format): decisions, architecture, conventions, gotchas, references and playbooks. Use before designing or answering why something is the way it is, when a change touches a contract, and when a session learns something a later session should know.";
+          description = "Search and curate the repository’s Open Knowledge Format (OKF) bundle. Use before design or contract changes, when explaining decisions or gotchas, and when a session uncovers knowledge worth keeping.";
         };
       })
 

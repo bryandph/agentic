@@ -1,8 +1,8 @@
 # Fixture check for work tracking and the knowledge bundle: the placed Backlog.md
 # config makes upstream `backlog` accept exactly the configured
 # lifecycle, extra frontmatter survives CLI edits (bundle links and migration
-# metadata rely on it), core skills join the library only for enabled
-# capabilities, and the bundle switches knowledge search to a local index.
+# metadata rely on it), capability skills join the default writing skill,
+# and the bundle switches knowledge search to a local index.
 {
   inputs,
   config,
@@ -60,12 +60,12 @@
 
     backlog = enabled.packages.${system}.fixture-backlog;
   in {
-    checks.work-tracking = assert p.skills == ["memory" "work-tracking"];
+    checks.work-tracking = assert p.skills == ["memory" "work-tracking" "writing-human-readable-docs"];
     assert builtins.elem ".agents/skills/work-tracking/SKILL.md" p.renderedSkills;
     assert p.index == "local";
     assert p.collections.okf.path == ".okf";
     assert p.collections.child.path == "child/.okf";
-    assert q.skills == [];
+    assert q.skills == ["writing-human-readable-docs"];
     assert q.index == "user";
     # Always-present worktree and hook commands; no optional tracking/search.
     assert map (p: p.name) q.packages == ["workbench-serena-ignore" "workbench-worktree-setup" "workbench-worktree-teardown" "workbench-worker-start" "workbench-worktree-remove" "workbench-services" "agentic-hooks" "workbench-outcome"];
@@ -76,6 +76,10 @@
         export HOME=$TMPDIR/home
         mkdir -p $HOME repo && cd repo
         git init -q && git -c user.name=f -c user.email=f@fixture.example commit -q --allow-empty -m init
+
+        ${enabled.apps.${system}.write-agent-skills.program}
+        cmp .claude/skills/memory/SKILL.md ${../../skills/memory/SKILL.md}
+        grep -qF '../../../.claude/skills/memory/SKILL.md' .agents/skills/memory/SKILL.md
 
         ${enabled.packages.${system}.fixture-place}
         grep -qF 'task_prefix: "fix"' backlog/config.yml

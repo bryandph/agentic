@@ -760,6 +760,20 @@ wrappers to `.agents/skills/<name>/SKILL.md`. Consumers commit both projections;
 for drift. Work tracking and memory join the library when their capabilities
 are configured. Add repository-specific skills through `agentic.skills.library`.
 
+Core includes [`writing-human-readable-docs`](./skills/writing-human-readable-docs/SKILL.md)
+by default. After updating core, run `nix run .#write-agent-skills` in the
+consuming repository and commit both generated files.
+
+To omit the writing skill from a project's generated files, set this option
+in the consuming flake-parts module.
+
+```nix
+workbench.skills.writingHumanReadableDocs.enable = false;
+```
+
+Remove any previously generated copies when opting out. This setting leaves
+user-level installations alone.
+
 The Herdr coordination skills are opt-in and default to off. In a consuming
 flake-parts module that imports core's flake module, enable them with:
 

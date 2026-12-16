@@ -1,5 +1,5 @@
-# Knowledge bundle: an Open Knowledge Format (OKF 0.2) bundle committed
-# in the repository, holding its specs, decisions and agent memory. Each
+# Knowledge bundle: an Open Knowledge Format (OKF 0.3) bundle committed
+# in the repository, holding decisions, rationale and agent memory. Each
 # concept is one markdown file with frontmatter
 # (`type`, provenance in `generated`, review in `verified`, lifecycle in
 # `status` / `stale_after`); the `memory` skill carries the curation
@@ -25,7 +25,7 @@ in {
       type = lib.types.nullOr lib.types.str;
       default = null;
       example = ".okf";
-      description = "Repository-relative OKF bundle (specs, decisions, memory). Setting it enables bundle search.";
+      description = "Repository-relative OKF bundle (decisions, rationale, memory). Setting it enables bundle search.";
     };
 
     children = lib.mkOption {

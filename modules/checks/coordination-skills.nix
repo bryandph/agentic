@@ -1,5 +1,5 @@
-# Opt-in coordination skills: canonical Claude bodies and Agent Skills wrappers,
-# no legacy creator instructions, and no hook-bypass instructions.
+# Default and optional skills render as Claude bodies and Agent Skills wrappers.
+# Coordination skills must also avoid legacy creator and hook-bypass instructions.
 {
   inputs,
   config,
@@ -11,30 +11,30 @@
     ...
   }: let
     inherit (pkgs) lib;
-    fixture = enabled:
+    fixture = skills:
       inputs.flake-parts.lib.mkFlake {inherit inputs;} {
         systems = [system];
         imports = [
           config.flake.flakeModules.default
           ({config, ...}: {
-            agentic.skills = {
-              coordination = lib.mkIf (enabled != null) {enable = enabled;};
-              driftCheck = false;
-            };
+            workbench.skills = skills // {driftCheck = false;};
             flake.skillsProbe = config.agentic.skills.lib.renderedFiles;
           })
         ];
       };
-    enabled = fixture true;
-    disabled = fixture false;
-    default = fixture null;
+    enabled = fixture {coordination.enable = true;};
+    disabled = fixture {
+      coordination.enable = false;
+      writingHumanReadableDocs.enable = false;
+    };
+    docs = fixture {};
     names = ["merge" "rebase" "worktree"];
     paths =
       lib.concatMap (name: [
         ".agents/skills/${name}/SKILL.md"
         ".claude/skills/${name}/SKILL.md"
       ])
-      names;
+      (names ++ ["writing-human-readable-docs"]);
     prohibition = "Never use `--no-verify` or any other hook or check bypass.";
     safeBody = body:
       lib.hasInfix prohibition body
@@ -42,10 +42,24 @@
       && !(lib.hasInfix "workmux" (lib.toLower body));
     canonical = name: builtins.readFile (../../skills + "/${name}/SKILL.md");
   in {
+    checks.writing-human-readable-docs = let
+      name = "writing-human-readable-docs";
+      body = ".claude/skills/${name}/SKILL.md";
+      wrapper = ".agents/skills/${name}/SKILL.md";
+    in
+      assert builtins.attrNames docs.skillsProbe == [wrapper body];
+      assert lib.hasInfix "../../../${body}" docs.skillsProbe.${wrapper};
+      assert disabled.skillsProbe == {};
+      assert !(disabled.apps.${system} ? write-agent-skills);
+        pkgs.runCommand "agentic-writing-human-readable-docs" {} ''
+          cd "$TMPDIR"
+          ${docs.apps.${system}.write-agent-skills.program}
+          cmp ${body} ${../../skills/writing-human-readable-docs/SKILL.md}
+          test -f ${wrapper}
+          touch $out
+        '';
+
     checks.coordination-skills = assert builtins.attrNames enabled.skillsProbe == lib.sort builtins.lessThan paths;
-    assert disabled.skillsProbe == {};
-    assert default.skillsProbe == {};
-    assert !(disabled.apps.${system} ? write-agent-skills);
     assert lib.all (name: let
       body = enabled.skillsProbe.".claude/skills/${name}/SKILL.md";
       wrapper = enabled.skillsProbe.".agents/skills/${name}/SKILL.md";
