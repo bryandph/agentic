@@ -1,11 +1,13 @@
 ---
 name: writing-human-readable-docs
-description: Write, audit, and refactor technical documentation, READMEs, and knowledge-base notes so they are concise, scannable, and clear for human readers without sacrificing machine parsability. Use when creating or editing Markdown docs, guides, runbooks, or system notes.
+description: Use only when the user’s main request is to draft, substantially rewrite, or audit human-facing technical documentation such as a README, guide, runbook, or knowledge-base article. Skip incidental doc edits, small fixes, code reviews, chat explanations, and agent instructions.
 ---
 
 # Rules for Human-Readable Documentation
 
-Apply these rules whenever drafting, revising, or reviewing Markdown documentation.
+Apply these rules to the requested document when documentation is the main
+deliverable or the user explicitly invokes this skill. Keep unrelated Markdown
+and routine edits outside the review.
 
 ## 1. Structure & Progressive Disclosure
 * **Lead with the answer.** Put the purpose, core command, or conclusion in the first one to two sentences under every heading.
